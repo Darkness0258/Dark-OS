@@ -463,3 +463,25 @@ the base diet come after the ISO build has run on this. Tests 691 -> 692.
 - **Not verified:** a real Arch run (Python 3.14, Arch's GTK), `ci/test-store-catalogue-live.py` (needs `pacman`, skips
   here), the ISO build, and anything on Hyprland.
 - **Not done:** packaging, Update Center, base diet, the Remove prompt on the Store's Installed and Updates tabs.
+
+## 2026-11-26 - Command Center test crash
+
+Asked for: nothing new; the CI run on the pushed icon fix came back red in a different place. Tests 692 -> 693.
+
+- **What failed.** `ci/test-command-center.py` segfaulted (exit 139) in Pango, one command before the icon test, so CI
+  has not confirmed the icon fix yet. Two threads were inside `_fit_height` at once: the main thread and a
+  `_fetch_notifications` worker.
+- **Cause.** The test's `GLib.idle_add` stand-in ran callbacks inline, so in the test that lets real background
+  refreshes run, their results were applied on the worker thread while the main thread laid the panel out. The app
+  uses the real `idle_add` and is not affected.
+- **Fix.** The stand-in runs a callback at once only on the main thread and gives a worker's to the real `idle_add`; a
+  cleanup joins the workers a test started and applies their results first. New
+  `test_worker_results_are_applied_on_the_main_thread`: red on the old stand-in (the callbacks ran on the `_fetch_*`
+  threads, 3 of 3 runs), green now.
+- **Not reproduced.** 0 of 60 runs of the old file crashed here, so the crash itself is not shown, only the thread
+  affinity. Run 199's exit 139 was probably this crash, not (or not only) the Task Manager; unverified.
+- **Noted, left alone.** The `Gtk-CRITICAL` in the same log is the tiny-screen test on a small virtual screen (cap
+  patched to 400 after the scroller's maximum was set to 320): GTK refuses the call and the assertion proves nothing
+  there.
+- **Verified here:** all 32 commands pass on Ubuntu 24.04 with Adwaita 46 and with Adwaita 51 (693 tests).
+  **Not verified:** a real Arch run, the catalogue check, the ISO build, Hyprland.

@@ -111,6 +111,11 @@ When in doubt, run the full build and boot the ISO in QEMU.
   put GNOME's `adwaita-icon-theme` tag 51.0 and `adwaita-icon-theme-legacy` tag 46.2 (GitHub
   mirrors) in a fake `XDG_DATA_DIRS` share directory that symlinks everything in `/usr/share`
   except `icons/Adwaita`, and run the tests with it.
+- **A test double for `GLib.idle_add` must keep worker results on the main thread.** GTK is not thread-safe. The
+  Command Center test ran them inline on the worker, two threads laid the panel out at once, and the Arch runner
+  segfaulted in Pango (exit 139, only some runs). `make()` in `ci/test-command-center.py` now runs a callback at
+  once on the main thread and hands a worker's to the real `idle_add`, and
+  `test_worker_results_are_applied_on_the_main_thread` fails on the old stand-in without needing the crash.
 - **Never put today's date in a test's expectations.** A "ranked today" check against a fixed
   stamp passed on the day it was written and failed on the next.
 - **New apps and modules must be registered** in `build-iso.sh`, `profiledef.sh` and
@@ -326,7 +331,12 @@ generic placeholder on the ISO as well. Fixed with `object-select-symbolic`; `Re
 sandbox can see it (suite 691 -> 692). The step stops at the first failure, so the tests after that one, including
 everything added on Nov 7 and Nov 24, had still never run to the end on Arch. Replayed here with Adwaita 51 as the
 icon theme all 32 commands pass, which is not a CI result. Runs 196-197 probably died on this same test (their logs
-were unreadable, so unverified). Everything below still applies.
+were unreadable, so unverified). The next run, on the pushed icon fix, died earlier: `ci/test-command-center.py`
+segfaulted (exit 139) in Pango, one command before the icon test, so CI has not confirmed the icon fix yet. Its
+`GLib.idle_add` stand-in applied worker results on the worker thread while the main thread laid the panel out; fixed
+in the test (suite 692 -> 693). The crash did not reproduce here (0 of 60 runs), so the proof is
+`test_worker_results_are_applied_on_the_main_thread`. Run 199's exit 139 was probably this crash, not (or not only)
+the Task Manager (unverified). Everything below still applies.
 
 Branch `calm-dark` was at `7bb3a98`, which also fixed a merge that had committed conflict markers into eight files
 (CI failed on `build-iso.sh`), removed 17 AI-era files that `ci/test-polish.py` `RemovalTests` says must stay gone
