@@ -1,12 +1,33 @@
 # DarkOS status
 
-Updated 2026-11-26 (a CI icon fix, on top of the 2026-11-24 CI crash fix and opt-in Store and the
+Updated 2026-11-26 (two CI fixes, an icon name and a test crash, on top of the 2026-11-24 CI crash fix and opt-in Store and the
 2026-11-07 backlog pass: icons, Welcome, Task Manager, Display, Power & sleep, mirror ranking). Tags are
 the ones defined in [MASTER-PLAN.md](MASTER-PLAN.md): **[C]** checked in the repo or a sandbox, never on a
 booted DarkOS; **[R]** reported, not checked; **[U]** unverified; **[J]** judgment.
 
 ## What is true now
 
+- **Command Center test crash, 2026-11-26 [C] (692 -> 693 tests).**
+  - **The run on the pushed icon fix died in `ci/test-command-center.py` [R].** Exit 139, `Fatal Python error:
+    Segmentation fault` in `libpango`, with two threads inside `_fit_height` at once: the main thread (`_on_map` ->
+    `refresh_system`) and `Thread-6 (_fetch_notifications)`. That command is one before the icon test, so CI has not
+    confirmed the icon fix yet.
+  - **Cause [C].** `make()` replaced `GLib.idle_add` with an inline call. In the one test that lets the real
+    background refreshes run (`auto_refresh=True`) their results were applied on the worker thread while the main
+    thread laid the panel out, and GTK is not thread-safe. The app hands results to the main loop with `idle_add`, so
+    the app itself is not affected.
+  - **Fix [C].** On the main thread the stand-in still runs a callback at once; a worker's goes to the real
+    `idle_add`, and a cleanup joins the workers a test started and applies their results before the panel is
+    destroyed. `test_worker_results_are_applied_on_the_main_thread` fails on the old stand-in (the callbacks ran on
+    the `_fetch_*` threads, 3 of 3 runs) and passes now.
+  - **Not reproduced [U].** The crash is a timing race and did not happen in 60 runs of the old file here (Ubuntu's
+    GTK 3.24, Python 3.12), so what is shown is the thread affinity, not the crash. Run 199's exit 139 was probably
+    this crash rather than, or as well as, the Task Manager; unverified, its log was not readable.
+  - **Same log, harmless [C].** The `Gtk-CRITICAL` about `set_min_content_height` comes from
+    `test_a_tiny_screen_scrolls_instead_of_growing_off_screen`: the test lowers the cap to 400 after construction while
+    the scroller's maximum came from the screen (320 on a 480 px one), so GTK refuses the call and the assertion tests
+    nothing there. Reproduced here only with `-screen 0 640x480x24`; that the runner uses that size is a guess [U].
+    Left alone.
 - **CI icon fix, 2026-11-26 [C] (691 -> 692 tests).**
   - **The 2026-11-24 patch was red in `ci/test-ui-consistency.py` [R].** From the log: `emblem-ok-symbolic`, named
     by `darkos-gaming.py` and `darkos-devhub.py`, was the only symbolic icon the UI uses that the runner's theme

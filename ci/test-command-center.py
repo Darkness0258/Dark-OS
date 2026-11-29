@@ -10,6 +10,8 @@ output saved in ci/fixtures/. gtk-layer-shell is replaced by a recording
 stand-in because it only works on Wayland.
 """
 import sys
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -67,6 +69,7 @@ class CommandCenterTests(unittest.TestCase):
         from darkos_shell import surfaces
 
         self.surfaces = surfaces
+        workers_before = set(threading.enumerate())
         if not auto_refresh:
             for name in ("refresh_levels", "refresh_notifications", "refresh_media"):
                 patcher = patch.object(surfaces.DarkOSCommandCenter, name, Mock(return_value=True))
@@ -81,14 +84,36 @@ class CommandCenterTests(unittest.TestCase):
             patcher = patch.object(surfaces, target, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        # Deliver worker-thread results immediately, on this thread.
-        idle = patch.object(surfaces.GLib, "idle_add", lambda func, *args: func(*args) and None)
+        # On the main thread a result is applied at once, so the assertions see it
+        # without waiting for the loop. A worker thread hands its result to the main
+        # loop, as GLib.idle_add does in the app: GTK is not thread-safe, and applying
+        # it on the worker while the main thread laid the panel out crashed in Pango
+        # on the CI runner (exit 139).
+        real_idle_add = surfaces.GLib.idle_add
+        main_thread = threading.main_thread()
+
+        def idle_add(func, *args):
+            if threading.current_thread() is main_thread:
+                func(*args)
+                return 0
+            return real_idle_add(func, *args)
+
+        idle = patch.object(surfaces.GLib, "idle_add", idle_add)
         idle.start()
         self.addCleanup(idle.stop)
         self.app = FakeApplication()
         self.center = surfaces.DarkOSCommandCenter(self.app)
         self.addCleanup(self.center.destroy)
+        self.addCleanup(self.finish_workers, workers_before)
         return self.center
+
+    @staticmethod
+    def finish_workers(before):
+        """End the refreshes a test started and apply their results while the
+        panel still exists (cleanups run last-in first-out, so this is before destroy)."""
+        for worker in set(threading.enumerate()) - before:
+            worker.join(timeout=5)
+        settle()
 
     # -- Controls ------------------------------------------------------
 
@@ -245,6 +270,37 @@ class CommandCenterTests(unittest.TestCase):
         self.assertEqual(row.value.get_text(), "100%")
 
     # -- Lifecycle and sizing ------------------------------------------
+
+    def test_worker_results_are_applied_on_the_main_thread(self):
+        """GTK is not thread-safe, so what a refresh fetches on a worker thread
+        must be applied by the main loop. An inline stand-in for idle_add applied
+        it on the worker while the main thread was laying the panel out, which
+        crashed in Pango on the CI runner (exit 139, only some runs)."""
+        center = self.make(auto_refresh=True)
+        center.hide()  # make() leaves the panel open; reopen it to watch a fresh round
+        settle()
+        names = ("_apply_levels", "_apply_notifications", "_apply_media")
+        ran_on = {}
+
+        def recording(name):
+            real = getattr(center, name)
+
+            def wrapper(*args):
+                ran_on.setdefault(name, threading.current_thread())
+                return real(*args)
+            return wrapper
+
+        for name in names:
+            patcher = patch.object(center, name, recording(name))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        center.show()
+        deadline = time.monotonic() + 10
+        while len(ran_on) < len(names) and time.monotonic() < deadline:
+            settle()
+            time.sleep(0.01)
+        self.assertEqual(sorted(ran_on), sorted(names), "a refresh never delivered its result")
+        self.assertEqual(set(ran_on.values()), {threading.main_thread()})
 
     def test_timers_run_only_while_the_panel_is_open(self):
         center = self.make(auto_refresh=True)
