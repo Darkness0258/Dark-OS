@@ -1,0 +1,54 @@
+name: Feature Request
+description: Propose an improvement, fix, or opt-in capability for Dark-OS
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check [docs/MASTER-PLAN.md](https://github.com/Darkness0258/Dark-OS/blob/main/docs/MASTER-PLAN.md) and [docs/STATUS.md](https://github.com/Darkness0258/Dark-OS/blob/main/docs/STATUS.md) first — optional apps belong in the Store rather than the base ISO.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or motivation
+      description: What problem does this solve, or what gap did you hit?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior, UI, script, or packaging change you have in mind.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: placement
+    attributes:
+      label: Where does this belong?
+      options:
+        - Core desktop shell / window manager
+        - Existing native Dark-OS app
+        - Opt-in Store catalogue or starter pack
+        - Calamares installer / boot pipeline
+        - Build system / CI / tests
+        - Documentation
+        - Not sure yet
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing Arch packages, upstream tools, or other designs you evaluated.
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be interested in working on a pull request for this.
+          required: false
