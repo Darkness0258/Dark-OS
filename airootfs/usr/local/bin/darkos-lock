@@ -2,6 +2,24 @@
 
 set -Eeuo pipefail
 
+# On the live ISO, both root and darkos shadow passwords are locked (!*) so no
+# empty password or static hash ships in the image. hyprlock authenticates via
+# PAM and would permanently lock out the live darkos session after idle,
+# suspend, or SUPER+L. Skip locking only for the live darkos user under
+# /run/archiso; installed systems and non-darkos accounts lock normally.
+if [[ -d /run/archiso ]]; then
+    current_user="$(id -un)"
+    if [[ "${current_user}" == "darkos" ]]; then
+        msg="Screen lock is disabled on the live ISO because the darkos password is locked for security."
+        printf '%s\n' "${msg}" >&2
+        if command -v notify-send >/dev/null 2>&1 \
+            && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+            notify-send -a "DarkOS" "Screen lock unavailable on live ISO" "${msg}" >/dev/null 2>&1 || true
+        fi
+        exit 0
+    fi
+fi
+
 renderer="${DARKOS_HYPRLOCK_RENDERER:-auto}"
 
 case "${renderer}" in

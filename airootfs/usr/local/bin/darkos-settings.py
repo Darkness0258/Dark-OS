@@ -466,6 +466,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def _check_updates(self, _button=None):
+        if os.path.exists("/run/archiso"):
+            self.updates_status.set_text("Updates are disabled on the live ISO. Install Dark-OS to update packages.")
+            self.updates_install_button.set_sensitive(False)
+            return
         self.updates_check_button.set_sensitive(False)
         self.updates_status.set_text("Checking...")
         self._run_in_thread(["checkupdates"], self._on_updates_checked, 120)
@@ -492,6 +496,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
         return False
 
     def _install_updates(self, _button=None):
+        if os.path.exists("/run/archiso"):
+            self.updates_status.set_text("Updates are disabled on the live ISO. Install Dark-OS to update packages.")
+            self.updates_install_button.set_sensitive(False)
+            return
         self.updates_install_button.set_sensitive(False)
         self.updates_check_button.set_sensitive(False)
         self.updates_status.set_text("Installing... authenticate if asked. Do not power off.")

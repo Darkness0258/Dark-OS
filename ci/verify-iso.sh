@@ -493,6 +493,8 @@ if "timeout 2 bluetoothctl show" not in waybar["custom/bluetooth"].get("exec", "
     raise SystemExit("Waybar Bluetooth status query is not time-bounded")
 
 greetd = tomllib.loads((root / "etc/greetd/config.toml").read_text(encoding="utf-8"))
+if "initial_session" in greetd:
+    raise SystemExit("greetd must not define initial_session (removed live darkos user breaks installed logins)")
 command = greetd["default_session"]["command"]
 if "cage" not in command or "regreet" not in command:
     raise SystemExit("greetd does not launch ReGreet under Cage")
@@ -554,7 +556,7 @@ for setting in 'lock_cmd = pidof hyprlock || /usr/local/bin/darkos-lock' \
     }
 done
 lock_launcher="$extracted/usr/local/bin/darkos-lock"
-for setting in '/sys/module/vmwgfx' 'LIBGL_ALWAYS_SOFTWARE=1' \
+for setting in '/run/archiso' 'id -un' '/sys/module/vmwgfx' 'LIBGL_ALWAYS_SOFTWARE=1' \
     'exec /usr/bin/hyprlock "$@"'; do
     grep -Fq "$setting" "$lock_launcher" || {
         printf 'DarkOS lock launcher is missing: %s\n' "$setting" >&2
