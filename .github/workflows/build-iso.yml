@@ -130,6 +130,7 @@ jobs:
             --commit "${{ github.sha }}" \
             --out-dir .
       - name: Publish ISO Release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
