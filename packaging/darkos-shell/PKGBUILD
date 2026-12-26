@@ -38,7 +38,7 @@ package() {
   install -Dm0755 "${_root}/airootfs/usr/local/bin/start-hyprland" "${pkgdir}/usr/local/bin/start-hyprland"
 
   install -d "${pkgdir}/usr/local/bin/darkos_shell"
-  for mod in __init__.py app_kit.py canvases.py css.py hypr.py palette.py power.py surfaces.py system_sampler.py tokens.py user_settings.py wallpapers.py procinfo.py welcome.py hardware.py; do
+  for mod in __init__.py app_kit.py canvases.py css.py hypr.py i18n.py palette.py power.py surfaces.py system_sampler.py tokens.py user_settings.py wallpapers.py webapps.py procinfo.py welcome.py hardware.py; do
     install -Dm0644 "${_root}/airootfs/usr/local/bin/darkos_shell/${mod}" "${pkgdir}/usr/local/bin/darkos_shell/${mod}"
   done
 }

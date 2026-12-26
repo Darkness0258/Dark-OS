@@ -25,7 +25,7 @@ jobs:
       - name: Install ISO and AUR build dependencies
         run: >-
           pacman -Syu --needed --noconfirm archiso base-devel curl desktop-file-utils
-          git mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell
+          git lua mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell
           python-cairo python-gobject python-cryptography python-pillow vte3
           poppler-glib xorg-server-xvfb xorg-xauth
       - name: Validate profile sources
@@ -57,6 +57,7 @@ jobs:
           for desktop in airootfs/usr/share/applications/*.desktop; do
             desktop-file-validate "$desktop"
           done
+          luac -p airootfs/etc/xdg/hypr/hyprland.lua
       - name: Run Linux backend and native app regressions
         # PYTHONFAULTHANDLER prints the Python stack when a test dies from a signal (exit 139 = segfault), and
         # `set -x` echoes each test before it runs, so the last "+ python ci/test-..." line names the culprit.
@@ -79,6 +80,7 @@ jobs:
           python ci/test-hardware-perf.py
           python ci/test-packaging.py
           python ci/test-updates.py
+          python ci/test-compat-i18n.py
           python ci/test-window-fx.py
           xvfb-run -a dbus-run-session -- python ci/test-native-apps-linux.py
           xvfb-run -a dbus-run-session -- python ci/test-dock-layout.py
@@ -114,13 +116,26 @@ jobs:
           bash --version | head -n 1
       - name: Build DarkOS ISO
         run: bash build-iso.sh
-      - name: Split ISO for release
+      - name: Split ISO and generate release metadata
         run: |
+          set -euo pipefail
           cd out
-          split -b 1900M darkos-*.iso darkos-iso-part-
+          iso_file="$(ls -1 darkos-*.iso | head -n 1)"
+          split -b 1900M "$iso_file" darkos-iso-part-
+          xorriso -osirrox on -indev "$iso_file" -extract /arch/pkglist.x86_64.txt /tmp/pkglist.x86_64.txt >/dev/null 2>&1
+          python3 ../ci/generate-release-metadata.py \
+            --iso "$iso_file" \
+            --pkglist /tmp/pkglist.x86_64.txt \
+            --version "v${{ github.run_number }}" \
+            --commit "${{ github.sha }}" \
+            --out-dir .
       - name: Publish ISO Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
           name: "DarkOS Build #${{ github.run_number }}"
-          files: out/darkos-iso-part-*
+          files: |
+            out/darkos-iso-part-*
+            out/darkos-manifest.json
+            out/darkos-sbom.json
+            out/SHA256SUMS

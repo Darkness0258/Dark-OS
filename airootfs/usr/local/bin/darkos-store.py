@@ -11,6 +11,7 @@ are confirmed present — fail closed, same rule Shield itself uses.
 """
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -33,6 +34,11 @@ APP_ID = "org.darkos.Store"
 WM_CLASS = "darkos-store"
 AUR_RESPONSE_LIMIT = 2 * 1024 * 1024
 AUR_REQUEST_TIMEOUT = 12
+PKG_ID_RE = re.compile(r"^[A-Za-z0-9@._+-]{1,128}$")
+
+
+def is_valid_package_id(pkg_id):
+    return isinstance(pkg_id, str) and bool(PKG_ID_RE.match(pkg_id)) and not pkg_id.startswith("-")
 
 
 def run_tool(argv, timeout=8, *, empty_exit_one=False):
@@ -314,13 +320,16 @@ class StoreWindow(Gtk.ApplicationWindow):
             self._install_package(pkg)
 
     def _install_package(self, pkg):
+        if not is_valid_package_id(pkg):
+            return
+        # Package identifier is passed as positional arg $1, never interpolated into shell text.
         shell_cmd = (
-            f"sudo python3 /usr/local/bin/darkos-store-gated-install.py -- {shlex.quote(pkg)}; "
+            'sudo python3 /usr/local/bin/darkos-store-gated-install.py -- "$1"; '
             'result=$?; printf "\\nInstall exit status: %s\\nPress Enter to close.\\n" "$result"; '
             'read -r reply; exit "$result"'
         )
         try:
-            subprocess.Popen(["/usr/local/bin/the-void.sh", "-e", "/bin/sh", "-c", shell_cmd])
+            subprocess.Popen(["/usr/local/bin/the-void.sh", "-e", "/bin/sh", "-c", shell_cmd, "darkos-store", pkg])
         except OSError as error:
             dialog = Gtk.MessageDialog(
                 transient_for=self, modal=True,
@@ -351,16 +360,17 @@ class StoreWindow(Gtk.ApplicationWindow):
             self._install_aur_package(pkg)
 
     def _install_aur_package(self, pkg):
+        if not is_valid_package_id(pkg):
+            return
         # No leading `sudo` — cloning and building run as the invoking user
-        # (makepkg refuses to run as root); the script asks for a password
-        # itself, only for the final `pacman -U`.
+        # (makepkg refuses to run as root); pass package name as positional $1.
         shell_cmd = (
-            f"python3 /usr/local/bin/darkos-store-gated-aur-install.py -- {shlex.quote(pkg)}; "
+            'python3 /usr/local/bin/darkos-store-gated-aur-install.py -- "$1"; '
             'result=$?; printf "\\nInstall exit status: %s\\nPress Enter to close.\\n" "$result"; '
             'read -r reply; exit "$result"'
         )
         try:
-            subprocess.Popen(["/usr/local/bin/the-void.sh", "-e", "/bin/sh", "-c", shell_cmd])
+            subprocess.Popen(["/usr/local/bin/the-void.sh", "-e", "/bin/sh", "-c", shell_cmd, "darkos-store", pkg])
         except OSError as error:
             dialog = Gtk.MessageDialog(
                 transient_for=self, modal=True,
@@ -414,11 +424,19 @@ class StoreWindow(Gtk.ApplicationWindow):
     def _build_installed_tab(self):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.set_border_width(16)
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         refresh_btn = Gtk.Button(label="Refresh")
-        add_class(refresh_btn, "icon-button")
-        refresh_btn.set_halign(Gtk.Align.START)
+        add_class(refresh_btn, "action-button")
         refresh_btn.connect("clicked", lambda *_: self._refresh_installed())
-        box.pack_start(refresh_btn, False, False, 0)
+        controls.pack_start(refresh_btn, False, False, 0)
+        remove_entry = Gtk.Entry(placeholder_text="Package or Flatpak app ID to remove")
+        remove_entry.set_hexpand(True)
+        controls.pack_start(remove_entry, True, True, 0)
+        remove_btn = Gtk.Button(label="Remove\u2026")
+        add_class(remove_btn, "action-button")
+        remove_btn.connect("clicked", lambda *_: self._confirm_manual_remove(remove_entry.get_text().strip()))
+        controls.pack_start(remove_btn, False, False, 0)
+        box.pack_start(controls, False, False, 0)
         self.installed_view = Gtk.TextView()
         self.installed_view.set_editable(False)
         self.installed_view.set_monospace(True)
@@ -427,6 +445,52 @@ class StoreWindow(Gtk.ApplicationWindow):
         box.pack_start(scroller, True, True, 0)
         self._refresh_installed()
         return box
+
+    def _confirm_manual_remove(self, target):
+        if not is_valid_package_id(target):
+            dialog = Gtk.MessageDialog(
+                transient_for=self, modal=True,
+                message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.OK,
+                text="Enter a valid package name or Flatpak app ID.",
+            )
+            dialog.run()
+            dialog.destroy()
+            return
+        is_flatpak = target.count(".") >= 2 and shutil.which("flatpak") is not None
+        kind = "Flatpak app (user scope)" if is_flatpak else "pacman package"
+        dialog = Gtk.MessageDialog(
+            transient_for=self, modal=True,
+            message_type=Gtk.MessageType.WARNING, buttons=Gtk.ButtonsType.NONE,
+            text=f"Remove {target}?",
+            secondary_text=f"Removes this {kind} in a visible terminal while keeping personal data by default.",
+        )
+        dialog.add_buttons("Cancel", Gtk.ResponseType.CANCEL, "Remove", Gtk.ResponseType.OK)
+        response = dialog.run()
+        dialog.destroy()
+        if response != Gtk.ResponseType.OK:
+            return
+        if is_flatpak:
+            shell_cmd = (
+                'flatpak uninstall --user -- "$1"; '
+                'result=$?; printf "\\nRemove exit status: %s\\nPress Enter to close.\\n" "$result"; '
+                'read -r reply; exit "$result"'
+            )
+        else:
+            shell_cmd = (
+                'sudo pacman -Rns -- "$1"; '
+                'result=$?; printf "\\nRemove exit status: %s\\nPress Enter to close.\\n" "$result"; '
+                'read -r reply; exit "$result"'
+            )
+        try:
+            subprocess.Popen(["/usr/local/bin/the-void.sh", "-e", "/bin/sh", "-c", shell_cmd, "darkos-store", target])
+        except OSError as error:
+            err_dialog = Gtk.MessageDialog(
+                transient_for=self, modal=True,
+                message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.OK,
+                text=f"Could not open the terminal: {error}",
+            )
+            err_dialog.run()
+            err_dialog.destroy()
 
     def _refresh_installed(self):
         self.installed_view.get_buffer().set_text("Loading installed packages…")
@@ -506,9 +570,14 @@ class StoreWindow(Gtk.ApplicationWindow):
             f"Proton command: {proton} (not executed)." if proton
             else "No standalone Proton command. Gaming Hub also checks Steam-managed Proton."
         )
+        ok_db, out_db = run_tool(["distrobox", "--version"])
+        distrobox = "Distrobox (other Linux containers): " + (
+            out_db.strip() if ok_db else "Not installed (opt-in)."
+        )
         ok, output = run_tool(["waydroid", "status"])
         waydroid = "Waydroid: " + (output.strip() if ok else f"Unavailable: {output}")
-        return f"{wine}\n{proton_status}", waydroid
+        note = "Windows VM: Optional (requires your own valid Windows license). macOS apps are not supported."
+        return f"{wine}\n{proton_status}\n{distrobox}\n{note}", waydroid
 
     def _apply_compatibility(self, success, result):
         if success:

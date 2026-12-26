@@ -247,6 +247,7 @@ payload=(
     usr/local/bin/darkos_shell/hardware.py
     usr/local/bin/darkos_shell/hardware_page.py
     usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/i18n.py
     usr/local/bin/darkos_shell/palette.py
     usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
@@ -256,6 +257,7 @@ payload=(
     usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -357,6 +359,7 @@ required_files=(
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -668,6 +671,7 @@ readonly library_modules=(
     usr/local/bin/darkos_shell/hardware.py
     usr/local/bin/darkos_shell/hardware_page.py
     usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/i18n.py
     usr/local/bin/darkos_shell/palette.py
     usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
@@ -677,6 +681,7 @@ readonly library_modules=(
     usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
