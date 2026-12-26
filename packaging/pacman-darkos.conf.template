@@ -1,0 +1,11 @@
+# Opt-in Dark-OS signed package repository snippet for /etc/pacman.conf.
+#
+# DO NOT enable automatically without importing and locally signing the official
+# Dark-OS release GPG key first (pacman-key --add / pacman-key --lsign-key).
+#
+# Hosting uses free GitHub Pages or GitHub Releases (no recurring paid service).
+# Replace <URL> with the verified HTTPS mirror hosting repo/x86_64/darkos.db.tar.gz.
+#
+# [darkos]
+# SigLevel = Required DatabaseRequired
+# Server = https://darkness0258.github.io/Dark-OS/repo/$arch

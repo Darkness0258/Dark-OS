@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Update Center
+Comment=System, Dark-OS, Flatpak, and firmware updates with Btrfs restore points
+TryExec=/usr/local/bin/darkos-update-center.py
+Exec=/usr/local/bin/darkos-update-center.py
+Icon=software-update-available-symbolic
+Terminal=false
+Categories=System;Settings;
+StartupWMClass=darkos-update-center

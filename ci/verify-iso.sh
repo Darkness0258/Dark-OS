@@ -108,6 +108,7 @@ readonly native_app_scripts=(
     usr/local/bin/darkos-settings.py
     usr/local/bin/darkos-store.py
     usr/local/bin/darkos-terminal.py
+    usr/local/bin/darkos-update-center.py
 )
 readonly native_desktop_entries=(
     usr/share/applications/darkos-backup.desktop
@@ -134,6 +135,7 @@ readonly native_desktop_entries=(
     usr/share/applications/darkos-settings.desktop
     usr/share/applications/darkos-store.desktop
     usr/share/applications/darkos-tool-groups.desktop
+    usr/share/applications/darkos-update-center.desktop
     usr/share/applications/the-void.desktop
 )
 readonly phase7_executables=(
@@ -251,6 +253,7 @@ payload=(
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
     usr/local/bin/darkos_shell/mirror_card.py
@@ -671,6 +674,7 @@ readonly library_modules=(
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
     usr/local/bin/darkos_shell/mirror_card.py

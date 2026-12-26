@@ -1,0 +1,43 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-config
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS Calm Dark desktop, compositor, login, and system configuration'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=('hyprland' 'hyprlock' 'hypridle' 'waybar' 'mako' 'greetd' 'greetd-regreet' 'cage' 'plymouth' 'zram-generator')
+backup=(
+  'etc/xdg/hypr/hyprland.lua'
+  'etc/xdg/hypr/hypridle.conf'
+  'etc/xdg/hypr/hyprlock.conf'
+  'etc/xdg/waybar/config'
+  'etc/xdg/waybar/style.css'
+  'etc/xdg/mako/config'
+  'etc/greetd/config.toml'
+  'etc/greetd/regreet.toml'
+  'etc/greetd/regreet.css'
+  'etc/systemd/zram-generator.conf'
+)
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  install -Dm0644 "${_root}/airootfs/etc/xdg/hypr/hyprland.lua" "${pkgdir}/etc/xdg/hypr/hyprland.lua"
+  install -Dm0644 "${_root}/airootfs/etc/xdg/hypr/hypridle.conf" "${pkgdir}/etc/xdg/hypr/hypridle.conf"
+  install -Dm0644 "${_root}/airootfs/etc/xdg/hypr/hyprlock.conf" "${pkgdir}/etc/xdg/hypr/hyprlock.conf"
+  install -Dm0644 "${_root}/airootfs/etc/xdg/waybar/config" "${pkgdir}/etc/xdg/waybar/config"
+  install -Dm0644 "${_root}/airootfs/etc/xdg/waybar/style.css" "${pkgdir}/etc/xdg/waybar/style.css"
+  install -Dm0644 "${_root}/airootfs/etc/xdg/mako/config" "${pkgdir}/etc/xdg/mako/config"
+  install -Dm0644 "${_root}/airootfs/etc/xdg/mimeapps.list" "${pkgdir}/etc/xdg/mimeapps.list"
+  install -Dm0644 "${_root}/airootfs/etc/greetd/config.toml" "${pkgdir}/etc/greetd/config.toml"
+  install -Dm0644 "${_root}/airootfs/etc/greetd/regreet.toml" "${pkgdir}/etc/greetd/regreet.toml"
+  install -Dm0644 "${_root}/airootfs/etc/greetd/regreet.css" "${pkgdir}/etc/greetd/regreet.css"
+  install -Dm0644 "${_root}/airootfs/etc/plymouth/plymouthd.conf" "${pkgdir}/etc/plymouth/plymouthd.conf"
+  install -Dm0644 "${_root}/airootfs/etc/systemd/zram-generator.conf" "${pkgdir}/etc/systemd/zram-generator.conf"
+  install -Dm0644 "${_root}/airootfs/usr/share/wayland-sessions/darkos.desktop" "${pkgdir}/usr/share/wayland-sessions/darkos.desktop"
+  install -Dm0644 "${_root}/airootfs/usr/share/icons/darkos/darkos.png" "${pkgdir}/usr/share/icons/darkos/darkos.png"
+
+  install -d "${pkgdir}/usr/share/backgrounds/darkos/thumbs"
+  install -m0644 "${_root}/airootfs/usr/share/backgrounds/darkos/"*.jpg "${pkgdir}/usr/share/backgrounds/darkos/"
+  install -m0644 "${_root}/airootfs/usr/share/backgrounds/darkos/thumbs/"*.jpg "${pkgdir}/usr/share/backgrounds/darkos/thumbs/"
+}

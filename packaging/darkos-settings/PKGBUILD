@@ -1,0 +1,30 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-settings
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS unified Settings app and Update Center'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=(
+  'darkos-shell'
+  'reflector'
+  'pacman-contrib'
+  'power-profiles-daemon'
+  'fwupd'
+  'snapper'
+)
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-settings.py" "${pkgdir}/usr/local/bin/darkos-settings.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-update-center.py" "${pkgdir}/usr/local/bin/darkos-update-center.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-mirrors.py" "${pkgdir}/usr/local/bin/darkos-mirrors.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/choose-mirror" "${pkgdir}/usr/local/bin/choose-mirror"
+  install -Dm0644 "${_root}/airootfs/usr/share/applications/darkos-settings.desktop" "${pkgdir}/usr/share/applications/darkos-settings.desktop"
+  install -Dm0644 "${_root}/airootfs/usr/share/applications/darkos-update-center.desktop" "${pkgdir}/usr/share/applications/darkos-update-center.desktop"
+
+  for mod in display.py display_page.py hardware_page.py mirror_card.py mirrors.py power_page.py updates.py; do
+    install -Dm0644 "${_root}/airootfs/usr/local/bin/darkos_shell/${mod}" "${pkgdir}/usr/local/bin/darkos_shell/${mod}"
+  done
+}

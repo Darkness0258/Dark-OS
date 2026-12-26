@@ -1,0 +1,30 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-apps
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS native GTK3 desktop applications and The Void terminal'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=(
+  'darkos-shell'
+  'vte3'
+  'poppler-glib'
+)
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  for app in backup calculator calendar clipboard clock dashboard devhub downloads emoji files gallery gaming mail mission network notes reader taskmgr welcome; do
+    install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-${app}.py" "${pkgdir}/usr/local/bin/darkos-${app}.py"
+    install -Dm0644 "${_root}/airootfs/usr/share/applications/darkos-${app}.desktop" "${pkgdir}/usr/share/applications/darkos-${app}.desktop"
+  done
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-terminal.py" "${pkgdir}/usr/local/bin/darkos-terminal.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/the-void.sh" "${pkgdir}/usr/local/bin/the-void.sh"
+  install -Dm0644 "${_root}/airootfs/usr/share/applications/the-void.desktop" "${pkgdir}/usr/share/applications/the-void.desktop"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-perf-bench.py" "${pkgdir}/usr/local/bin/darkos-perf-bench.py"
+
+  install -d "${pkgdir}/usr/local/bin/darkos_void"
+  for mod in __init__.py catalogue.py commands.py engagement.py linkify.py session_log.py; do
+    install -Dm0644 "${_root}/airootfs/usr/local/bin/darkos_void/${mod}" "${pkgdir}/usr/local/bin/darkos_void/${mod}"
+  done
+}

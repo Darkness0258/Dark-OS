@@ -1,0 +1,42 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-security
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS security center, firewall baseline, integrity, and snapshot tools'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=(
+  'darkos-shell'
+  'nftables'
+  'clamav'
+  'aide'
+  'rkhunter'
+  'bubblewrap'
+  'python-cryptography'
+  'btrfs-progs'
+)
+backup=('etc/nftables.conf' 'etc/aide.conf')
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  install -Dm0644 "${_root}/airootfs/etc/nftables.conf" "${pkgdir}/etc/nftables.conf"
+  install -Dm0644 "${_root}/airootfs/etc/aide.conf" "${pkgdir}/etc/aide.conf"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-security.py" "${pkgdir}/usr/local/bin/darkos-security.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-protect.py" "${pkgdir}/usr/local/bin/darkos-protect.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-netwatch.py" "${pkgdir}/usr/local/bin/darkos-netwatch.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-integrity-check.py" "${pkgdir}/usr/local/bin/darkos-integrity-check.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-snapshot.py" "${pkgdir}/usr/local/bin/darkos-snapshot.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-sandbox-launch.py" "${pkgdir}/usr/local/bin/darkos-sandbox-launch.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-tool-groups" "${pkgdir}/usr/local/bin/darkos-tool-groups"
+  install -Dm0644 "${_root}/airootfs/usr/share/applications/darkos-security.desktop" "${pkgdir}/usr/share/applications/darkos-security.desktop"
+  install -Dm0644 "${_root}/airootfs/usr/share/applications/darkos-tool-groups.desktop" "${pkgdir}/usr/share/applications/darkos-tool-groups.desktop"
+
+  for mod in continuous_watch.py quarantine.py shield.py; do
+    install -Dm0644 "${_root}/airootfs/usr/local/bin/darkos_shell/${mod}" "${pkgdir}/usr/local/bin/darkos_shell/${mod}"
+  done
+
+  for unit in darkos-integrity-check.service darkos-integrity-check.timer darkos-netwatch.service darkos-snapshot.service darkos-snapshot.timer; do
+    install -Dm0644 "${_root}/airootfs/etc/systemd/system/${unit}" "${pkgdir}/usr/lib/systemd/system/${unit}"
+  done
+}

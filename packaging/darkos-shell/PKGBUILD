@@ -1,0 +1,44 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-shell
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS Calm Dark desktop shell (GTK3 + gtk-layer-shell)'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=(
+  'python'
+  'python-gobject'
+  'python-cairo'
+  'python-pillow'
+  'gtk3'
+  'gtk-layer-shell'
+  'waybar'
+  'mako'
+  'swaybg'
+  'grim'
+  'slurp'
+  'wl-clipboard'
+  'pamixer'
+  'brightnessctl'
+  'playerctl'
+  'hyprsunset'
+  'swappy'
+  'wofi'
+  'libnotify'
+)
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-shell.py" "${pkgdir}/usr/local/bin/darkos-shell.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-window-fx.py" "${pkgdir}/usr/local/bin/darkos-window-fx.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-perf-apply" "${pkgdir}/usr/local/bin/darkos-perf-apply"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-power-watch.py" "${pkgdir}/usr/local/bin/darkos-power-watch.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-lock" "${pkgdir}/usr/local/bin/darkos-lock"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/start-hyprland" "${pkgdir}/usr/local/bin/start-hyprland"
+
+  install -d "${pkgdir}/usr/local/bin/darkos_shell"
+  for mod in __init__.py app_kit.py canvases.py css.py hypr.py palette.py power.py surfaces.py system_sampler.py tokens.py user_settings.py wallpapers.py procinfo.py welcome.py hardware.py; do
+    install -Dm0644 "${_root}/airootfs/usr/local/bin/darkos_shell/${mod}" "${pkgdir}/usr/local/bin/darkos_shell/${mod}"
+  done
+}

@@ -80,6 +80,7 @@ readonly native_app_scripts=(
     usr/local/bin/darkos-settings.py
     usr/local/bin/darkos-store.py
     usr/local/bin/darkos-terminal.py
+    usr/local/bin/darkos-update-center.py
 )
 
 # Every executable shipped by DarkOS is listed once here. The source checkout
@@ -159,6 +160,7 @@ readonly python_scripts=(
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
     usr/local/bin/darkos_shell/mirror_card.py
@@ -199,6 +201,7 @@ readonly cmp_scripts=(
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
     usr/local/bin/darkos_shell/mirror_card.py
