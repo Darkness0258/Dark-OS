@@ -139,14 +139,12 @@ readonly native_desktop_entries=(
 readonly phase7_executables=(
     usr/bin/snapshot
     usr/bin/firefox
-    usr/bin/geary
-    usr/bin/kooha
-    usr/bin/lutris
     usr/bin/mpv
-    usr/bin/steam
-    usr/bin/waydroid
-    usr/bin/wine
-    usr/bin/winetricks
+    usr/bin/fwupdmgr
+    usr/bin/lspci
+    usr/bin/smartctl
+    usr/bin/snapper
+    usr/bin/cupsd
 )
 readonly phase5_executables=(
     usr/bin/clamscan
@@ -201,6 +199,7 @@ payload=(
     etc/systemd/system/multi-user.target.wants/vmtoolsd.service
     etc/systemd/system/darkos-live-ssh-fw.service
     etc/systemd/system/ensure-network.service
+    etc/systemd/zram-generator.conf
     etc/nftables.conf
     etc/systemd/system/pacman-init.service
     root/.automated_script.sh
@@ -243,6 +242,8 @@ payload=(
     usr/local/bin/darkos_shell/canvases.py
     usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
     usr/local/bin/darkos_shell/hypr.py
     usr/local/bin/darkos_shell/palette.py
     usr/local/bin/darkos_shell/quarantine.py
@@ -280,6 +281,7 @@ payload=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
     usr/local/bin/darkos-integrity-check.py
     usr/local/bin/darkos-netwatch.py
     usr/local/bin/darkos-protect.py
@@ -647,6 +649,7 @@ scripts=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
     usr/local/bin/darkos-integrity-check.py
     usr/local/bin/darkos-netwatch.py
     usr/local/bin/darkos-protect.py
@@ -659,6 +662,8 @@ readonly library_modules=(
     usr/local/bin/darkos_shell/canvases.py
     usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
     usr/local/bin/darkos_shell/hypr.py
     usr/local/bin/darkos_shell/palette.py
     usr/local/bin/darkos_shell/quarantine.py
@@ -1027,14 +1032,14 @@ grep -Fq "set_grub_option GRUB_CMDLINE_LINUX_DEFAULT" \
 
 for package in adwaita-icon-theme alsa-utils blackarch-keyring blackarch-mirrorlist \
     btrfs-progs brightnessctl calamares cage ckbcomp clamav chaotic-keyring \
-    chaotic-mirrorlist snapshot espeak-ng firefox flatpak geary greetd \
-    greetd-regreet gtk3 gtk-layer-shell hypridle hyprlock inter-font kdeconnect kooha \
-    lib32-nvidia-utils lib32-vulkan-intel lib32-vulkan-nouveau \
-    lib32-vulkan-radeon lutris lvm2 mkinitcpio-nfs-utils mpv mpv-mpris nbd neovim \
-    open-vm-tools pamixer pipewire pipewire-pulse playerctl plymouth power-profiles-daemon pv \
-    python-cairo python-gobject python-pillow ranger rtkit squashfs-tools \
-    steam syslinux v4l-utils waydroid wine wine-gecko wine-mono winetricks \
-    wireplumber blueman accountsservice; do
+    chaotic-mirrorlist cups cups-filters snapshot espeak-ng firefox flatpak fwupd \
+    gnome-keyring greetd greetd-regreet grub-btrfs gtk3 gtk-layer-shell \
+    hypridle hyprlock inotify-tools inter-font kdeconnect linux-lts linux-lts-headers \
+    lvm2 mkinitcpio-nfs-utils mpv mpv-mpris nbd neovim open-vm-tools pamixer \
+    pciutils pipewire pipewire-pulse playerctl plymouth power-profiles-daemon pv \
+    python-cairo python-gobject python-pillow ranger rtkit smartmontools snap-pac \
+    snapper squashfs-tools syslinux v4l-utils wireplumber blueman accountsservice \
+    xdg-desktop-portal-gtk zram-generator; do
     grep -Eq "^${package}[[:space:]]" "$pkglist" || {
         printf 'Required package is absent from the ISO package list: %s\n' "$package" >&2
         exit 1

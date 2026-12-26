@@ -3,6 +3,8 @@ base-devel
 archlinux-keyring
 linux
 linux-headers
+linux-lts
+linux-lts-headers
 linux-firmware
 mkinitcpio
 mkinitcpio-archiso
@@ -55,9 +57,21 @@ grim
 slurp
 wl-clipboard
 xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+gnome-keyring
 polkit-kde-agent
 udisks2
 gvfs
+cups
+cups-filters
+fwupd
+zram-generator
+pciutils
+smartmontools
+snapper
+snap-pac
+grub-btrfs
+inotify-tools
 qt5-wayland
 qt6-wayland
 calamares
@@ -117,21 +131,11 @@ ranger
 firefox
 mpv
 mpv-mpris
-geary
 snapshot
-kooha
 v4l-utils
-wine
-wine-gecko
-wine-mono
-winetricks
-steam
-lutris
-lib32-vulkan-intel
-lib32-vulkan-radeon
-lib32-vulkan-nouveau
-lib32-nvidia-utils
-waydroid
+# Opt-in applications moved to Store starter packs (Everyday / Gamer):
+# geary, kooha, wine, wine-gecko, wine-mono, winetricks, steam, lutris,
+# waydroid, lib32-vulkan-*, lib32-nvidia-utils.
 neovim
 openssh
 dhcpcd

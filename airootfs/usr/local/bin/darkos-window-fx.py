@@ -92,6 +92,7 @@ ZOOM_ON = 2.0
 
 SETTINGS_CATALOG = (
     ("system", "System", "About this PC, CPU, memory, kernel"),
+    ("hardware", "Hardware", "GPU, driver guidance, storage, battery, audio, Waydroid readiness"),
     ("performance", "Performance", "Power profile, desktop effects, lite, full, renderer, performance, power saver"),
     ("config", "Config", "Hyprland and session configuration"),
     ("devices", "Devices", "Disks, peripherals"),

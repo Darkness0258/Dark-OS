@@ -107,6 +107,7 @@ readonly runtime_scripts=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
     usr/local/bin/darkos-integrity-check.py
     usr/local/bin/darkos-netwatch.py
     usr/local/bin/darkos-protect.py
@@ -136,6 +137,7 @@ readonly python_scripts=(
     "${native_app_scripts[@]}"
     usr/local/bin/darkos-shell.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-integrity-check.py
     usr/local/bin/darkos-netwatch.py
@@ -148,6 +150,8 @@ readonly python_scripts=(
     usr/local/bin/darkos_shell/canvases.py
     usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
     usr/local/bin/darkos_shell/hypr.py
     usr/local/bin/darkos_shell/palette.py
     usr/local/bin/darkos_shell/quarantine.py
@@ -186,6 +190,8 @@ readonly cmp_scripts=(
     usr/local/bin/darkos_shell/canvases.py
     usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
     usr/local/bin/darkos_shell/hypr.py
     usr/local/bin/darkos_shell/palette.py
     usr/local/bin/darkos_shell/quarantine.py

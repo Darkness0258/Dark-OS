@@ -46,6 +46,7 @@ POWER_PROFILE_SET_TIMEOUT = 45
 
 CATEGORIES = [
     ("system", "System", "computer-symbolic"),
+    ("hardware", "Hardware", "video-display-symbolic"),
     ("display", "Display", "video-display-symbolic"),
     ("power", "Power & sleep", "battery-symbolic"),
     ("performance", "Performance", "power-profile-performance-symbolic"),
@@ -72,7 +73,7 @@ CATEGORIES = [
 # under "More" so a page can never silently vanish from the sidebar.
 CATEGORY_GROUPS = (
     ("Appearance", ("themes", "wallpaper", "fonts", "icons", "designer")),
-    ("System", ("system", "display", "power", "performance", "updates", "storage", "devices", "config",
+    ("System", ("system", "hardware", "display", "power", "performance", "updates", "storage", "devices", "config",
                 "startup", "services", "users")),
     ("Access & privacy", ("accessibility", "motion", "permissions")),
 )
@@ -282,6 +283,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         add_class(self.stack, "app-window")
         builders = {
             "system": self._build_system_tab,
+            "hardware": self._build_hardware_tab,
             "display": self._build_display_tab,
             "power": self._build_power_tab,
             "performance": self._build_performance_tab,
@@ -334,6 +336,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
                 self.display_page.refresh()
             elif row.category_id == "power":
                 self.power_page.refresh()
+            elif row.category_id == "hardware":
+                self.hardware_page.refresh()
             elif row.category_id == "updates":
                 self.mirror_card.refresh()
 
@@ -572,6 +576,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
         from darkos_shell.display_page import DisplayPage
         self.display_page = DisplayPage()
         return self.display_page
+
+    def _build_hardware_tab(self):
+        from darkos_shell.hardware_page import HardwarePage
+        self.hardware_page = HardwarePage()
+        return self.hardware_page
 
     def _build_power_tab(self):
         from darkos_shell.power_page import PowerPage

@@ -76,6 +76,7 @@ jobs:
           python ci/test-hypr.py
           python ci/test-dashboard.py
           python ci/test-sandbox.py
+          python ci/test-hardware-perf.py
           python ci/test-window-fx.py
           xvfb-run -a dbus-run-session -- python ci/test-native-apps-linux.py
           xvfb-run -a dbus-run-session -- python ci/test-dock-layout.py
