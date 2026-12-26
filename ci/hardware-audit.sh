@@ -47,7 +47,8 @@ echo "== quick GTK warning capture =="
 echo "  hyprctl can't show you what darkos-shell printed at launch (exec-once"
 echo "  doesn't redirect it anywhere). To actually see GTK CSS/theme warnings"
 echo "  for this session, kill the running instance and relaunch it capturing"
-echo "  output, then work through the visual checklist against ui-rules.md:"
+echo "  output, then work through the visual checklist against"
+echo "  docs/MASTER-PLAN.md (section 5) and docs/STATUS.md:"
 echo "    pkill -f darkos-shell.py"
 echo "    python /usr/local/bin/darkos-shell.py 2>&1 | tee ~/darkos-shell.log"
 
@@ -57,6 +58,7 @@ if [ "$fail" -eq 0 ]; then
 else
     echo "== summary: at least one mechanical check failed -- see FAIL lines above =="
 fi
-echo "  walk Command Center, dock, and every panel against ui-rules.md's Motion"
-echo "  and Layout sections. Note anything that stutters, pops unexpectedly,"
-echo "  or renders in the wrong color -- that's the punch list Step 1 wants."
+echo "  walk Command Center, dock, and every panel against the Calm Dark rules"
+echo "  in docs/MASTER-PLAN.md (section 5) and docs/STATUS.md. Note anything that"
+echo "  stutters, pops unexpectedly, or renders in the wrong color -- that is"
+echo "  the punch list Step 1 wants."

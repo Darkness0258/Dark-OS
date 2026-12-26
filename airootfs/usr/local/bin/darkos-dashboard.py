@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """DarkOS Dashboard — live CPU/memory/disk overview + top processes by memory.
 
-CPU percent is computed the standard way: two /proc/stat samples a tick
-apart, percent-busy = 1 - (idle_delta / total_delta). Everything here reads
-real, already-verified-available data (same /proc/sys sources as Settings'
-System tab) rather than anything hardware/daemon-dependent, so unlike
-Shield/Connect this is fully runtime-verified, not just code-reviewed.
+All sampling runs on a background worker thread directly from /proc (via
+darkos_shell.procinfo.Sampler) and hands snapshots back to the GTK main thread
+with GLib.idle_add. No blocking `ps` subprocess ever runs on the main thread,
+callbacks after close are ignored, and polling pauses while the window is
+unmapped/hidden.
 """
 import os
-import subprocess
+import shutil
 import sys
+import threading
 
 import gi
 
@@ -18,67 +19,56 @@ from gi.repository import GLib, Gtk  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from darkos_shell.app_kit import add_class, run_app  # noqa: E402
+from darkos_shell.procinfo import Sampler, human_bytes  # noqa: E402
 
 APP_ID = "org.darkos.Dashboard"
 WM_CLASS = "darkos-dashboard"
 
 
 def human_size(n):
-    size = float(n)
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if size < 1024 or unit == "TB":
-            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
-        size /= 1024
-    return f"{size:.1f} PB"
+    return human_bytes(n)
 
 
-def read_cpu_times():
-    with open("/proc/stat") as f:
-        parts = f.readline().split()[1:]
-    values = [int(v) for v in parts]
-    idle = values[3] + (values[4] if len(values) > 4 else 0)
-    return sum(values), idle
+def top_processes_from_snapshot(snapshot, limit=8):
+    """Return top `limit` processes by resident memory from a procinfo Snapshot."""
+    mem_total = snapshot.mem_total or 0
+    ordered = sorted(snapshot.procs, key=lambda p: (p.rss, p.cpu, -p.pid), reverse=True)[:limit]
+    rows = []
+    for proc in ordered:
+        pct_mem = (100.0 * proc.rss / mem_total) if mem_total > 0 else 0.0
+        rows.append((str(proc.pid), proc.name, f"{pct_mem:.1f}", human_size(proc.rss)))
+    return rows
 
 
-def read_mem():
-    info = {}
-    with open("/proc/meminfo") as f:
-        for line in f:
-            key, _, rest = line.partition(":")
-            try:
-                info[key] = int(rest.strip().split()[0]) * 1024
-            except (ValueError, IndexError):
-                continue
-    total = info.get("MemTotal", 0)
-    available = info.get("MemAvailable", info.get("MemFree", 0))
-    return total, total - available
-
-
-def top_processes_by_memory(limit=8):
+def collect_sample(sampler, disk_path="/", limit=8):
+    """Pure worker function: sample /proc and disk usage without touching GTK."""
+    snapshot = sampler.sample()
     try:
-        result = subprocess.run(
-            ["ps", "-eo", "pid,comm,%mem,rss", "--sort=-%mem", "--no-headers"],
-            capture_output=True, text=True, timeout=3,
-        )
-        lines = result.stdout.strip().splitlines()[:limit]
-        rows = []
-        for line in lines:
-            parts = line.split(None, 3)
-            if len(parts) >= 4:
-                pid, comm, pct, rss_kb = parts
-                rows.append((pid, comm, pct, human_size(int(rss_kb) * 1024)))
-        return rows
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return []
+        usage = shutil.disk_usage(disk_path)
+        disk = (usage.used, usage.total)
+    except OSError:
+        disk = None
+    return {
+        "cpu_percent": snapshot.cpu_percent,
+        "mem_total": snapshot.mem_total,
+        "mem_used": snapshot.mem_used,
+        "disk": disk,
+        "top_procs": top_processes_from_snapshot(snapshot, limit=limit),
+    }
 
 
 class DashboardWindow(Gtk.ApplicationWindow):
-    def __init__(self, app):
+    def __init__(self, app, sampler=None, interval_seconds=2):
         super().__init__(application=app, title="Dashboard")
         self.set_default_size(560, 620)
         add_class(self, "app-window")
 
-        self._prev_cpu = read_cpu_times()
+        self._sampler = sampler or Sampler()
+        self._interval_seconds = interval_seconds
+        self._timer_id = 0
+        self._sampling = False
+        self._closed = False
+        self._generation = 0
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         box.set_border_width(20)
@@ -104,54 +94,103 @@ class DashboardWindow(Gtk.ApplicationWindow):
         box.pack_start(self._section_title("Top processes by memory"), False, False, 0)
         self.proc_list = Gtk.ListBox()
         self.proc_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        add_class(self.proc_list, "sidebar")
+        add_class(self.proc_list, "darkos-list")
         scroller = Gtk.ScrolledWindow()
         scroller.add(self.proc_list)
         box.pack_start(scroller, True, True, 0)
 
         self.add(box)
-        GLib.timeout_add_seconds(2, self._tick)
-        self._tick()
+        self.connect("map", self._on_map)
+        self.connect("unmap", self._on_unmap)
+        self.connect("destroy", self._on_destroy)
 
     def _section_title(self, text):
         label = Gtk.Label(label=text, xalign=0)
         label.set_markup(f"<b>{GLib.markup_escape_text(text)}</b>")
         return label
 
+    def _on_map(self, *_):
+        if self._closed:
+            return
+        self._start_polling()
+
+    def _on_unmap(self, *_):
+        self._stop_polling()
+
+    def _on_destroy(self, *_):
+        self._closed = True
+        self._generation += 1
+        self._stop_polling()
+
+    def _start_polling(self):
+        if self._closed or self._timer_id:
+            return
+        self._tick()
+        self._timer_id = GLib.timeout_add_seconds(self._interval_seconds, self._tick)
+
+    def _stop_polling(self):
+        if self._timer_id:
+            GLib.source_remove(self._timer_id)
+            self._timer_id = 0
+
     def _tick(self):
-        total, idle = read_cpu_times()
-        prev_total, prev_idle = self._prev_cpu
-        total_delta = total - prev_total
-        idle_delta = idle - prev_idle
-        pct = 0.0 if total_delta <= 0 else max(0.0, min(100.0, 100.0 * (1 - idle_delta / total_delta)))
-        self._prev_cpu = (total, idle)
+        if self._closed:
+            self._timer_id = 0
+            return False
+        if self._sampling:
+            return True
+        self._sampling = True
+        self._generation += 1
+        generation = self._generation
+        threading.Thread(
+            target=self._sample_worker,
+            args=(generation,),
+            name="darkos-dashboard-sampler",
+            daemon=True,
+        ).start()
+        return True
+
+    def _sample_worker(self, generation):
+        try:
+            sample = collect_sample(self._sampler)
+        except Exception:  # noqa: BLE001 - keep UI alive if /proc disappears mid-read
+            sample = None
+        GLib.idle_add(self._apply_sample, generation, sample)
+
+    def _apply_sample(self, generation, sample):
+        self._sampling = False
+        if self._closed or generation != self._generation or sample is None:
+            return False
+
+        pct = sample["cpu_percent"]
         self.cpu_label.set_text(f"{pct:.0f}%")
         self.cpu_bar.set_value(pct)
 
-        mem_total, mem_used = read_mem()
+        mem_total = sample["mem_total"]
+        mem_used = sample["mem_used"]
         mem_pct = 0.0 if mem_total <= 0 else 100.0 * mem_used / mem_total
         self.mem_label.set_text(f"{human_size(mem_used)} of {human_size(mem_total)} ({mem_pct:.0f}%)")
         self.mem_bar.set_value(mem_pct)
 
-        try:
-            import shutil
-            usage = shutil.disk_usage("/")
-            disk_pct = 100.0 * usage.used / usage.total if usage.total else 0
-            self.disk_label.set_text(f"{human_size(usage.used)} of {human_size(usage.total)} ({disk_pct:.0f}%)")
+        disk = sample["disk"]
+        if disk is not None:
+            used, total = disk
+            disk_pct = 100.0 * used / total if total else 0.0
+            self.disk_label.set_text(f"{human_size(used)} of {human_size(total)} ({disk_pct:.0f}%)")
             self.disk_bar.set_value(disk_pct)
-        except OSError:
+        else:
             self.disk_label.set_text("Unavailable")
 
         for child in list(self.proc_list.get_children()):
             self.proc_list.remove(child)
-        for pid, comm, pct_mem, rss in top_processes_by_memory():
+        for pid, comm, pct_mem, rss in sample["top_procs"]:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             add_class(row, "sidebar-row")
             row.pack_start(Gtk.Label(label=comm, xalign=0), True, True, 0)
             row.pack_start(Gtk.Label(label=f"{rss} ({pct_mem}%)  pid {pid}"), False, False, 0)
             self.proc_list.add(row)
         self.proc_list.show_all()
-        return True
+        return False
 
 
 def build_window(app):

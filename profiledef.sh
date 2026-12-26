@@ -72,6 +72,10 @@ file_permissions=(
   ["/usr/local/bin/darkos-reader.py"]="0:0:755"
   ["/usr/local/bin/darkos-sandbox-launch.py"]="0:0:755"
   ["/usr/local/bin/darkos-window-fx.py"]="0:0:755"
+  ["/usr/local/bin/darkos-integrity-check.py"]="0:0:755"
+  ["/usr/local/bin/darkos-netwatch.py"]="0:0:755"
+  ["/usr/local/bin/darkos-protect.py"]="0:0:755"
+  ["/usr/local/bin/darkos-snapshot.py"]="0:0:755"
   ["/usr/local/bin/darkos-security.py"]="0:0:755"
   ["/usr/local/bin/darkos-settings.py"]="0:0:755"
   ["/usr/local/bin/darkos-shell.py"]="0:0:755"
@@ -82,8 +86,11 @@ file_permissions=(
   ["/usr/local/bin/darkos_shell/__init__.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/app_kit.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/canvases.py"]="0:0:644"
+  ["/usr/local/bin/darkos_shell/continuous_watch.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/css.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/hypr.py"]="0:0:644"
+  ["/usr/local/bin/darkos_shell/palette.py"]="0:0:644"
+  ["/usr/local/bin/darkos_shell/quarantine.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/shield.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/surfaces.py"]="0:0:644"
   ["/usr/local/bin/darkos_shell/system_sampler.py"]="0:0:644"
@@ -115,6 +122,7 @@ file_permissions=(
   ["/usr/local/bin/darkos-perf-apply"]="0:0:755"
   ["/usr/local/bin/ensure-network"]="0:0:755"
   ["/etc/systemd/system/ensure-network.service"]="0:0:644"
+  ["/etc/systemd/system/darkos-live-ssh-fw.service"]="0:0:644"
 )
 
 # zstd decompresses several times faster than xz, so launching apps and

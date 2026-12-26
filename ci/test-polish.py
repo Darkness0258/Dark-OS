@@ -285,27 +285,101 @@ class WallpaperTests(unittest.TestCase):
 
     def test_apply_starts_new_swaybg_before_stopping_old(self):
         events = []
-        run = lambda argv, **_k: subprocess.CompletedProcess(argv, 0, "111 222\n", "")
-        popen = lambda argv, **_k: events.append(("start", argv))
-        kill = lambda pid, sig: events.append(("kill", pid))
-        pick = str(self.bg / "03-green-glass.jpg")
-        started, resolved = self.w.apply(pick, str(self.bg), run=run, popen=popen,
-                                         sleep=lambda _s: events.append(("wait",)),
-                                         which=lambda _n: "/usr/bin/swaybg", kill=kill)
-        self.assertTrue(started)
-        self.assertEqual(resolved, pick)
-        self.assertEqual([e[0] for e in events], ["start", "wait", "kill", "kill"])
-        self.assertEqual(events[0][1][:3], ["swaybg", "-i", pick])
-        self.assertIn("fill", events[0][1])
-        self.assertEqual([e[1] for e in events if e[0] == "kill"], [111, 222])
+
+        class FakeProc:
+            def __init__(self, pid, exit_code=None):
+                self.pid = pid
+                self._exit = exit_code
+
+            def poll(self):
+                return self._exit
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_file = os.path.join(tmp, "darkos-swaybg.pid")
+            Path(pid_file).write_text("111\n", encoding="utf-8")
+            popen = lambda argv, **_k: (events.append(("start", argv)), FakeProc(222))[1]
+            kill = lambda pid, sig: events.append(("kill", pid))
+            pick = str(self.bg / "03-green-glass.jpg")
+            started, resolved = self.w.apply(
+                pick, str(self.bg), popen=popen,
+                sleep=lambda _s: events.append(("wait",)),
+                which=lambda _n: "/usr/bin/swaybg", kill=kill,
+                pid_path=pid_file, is_swaybg=lambda p: p == 111,
+            )
+            self.assertTrue(started)
+            self.assertEqual(resolved, pick)
+            self.assertEqual([e[0] for e in events], ["start", "wait", "kill"])
+            self.assertEqual(events[0][1][:3], ["swaybg", "-i", pick])
+            self.assertIn("fill", events[0][1])
+            self.assertEqual([e[1] for e in events if e[0] == "kill"], [111])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "222")
+
+            # Reused PID belonging to another process must NEVER be signaled.
+            events.clear()
+            Path(pid_file).write_text("333\n", encoding="utf-8")
+            started, _ = self.w.apply(
+                pick, str(self.bg), popen=lambda argv, **_k: FakeProc(444),
+                sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg", kill=kill,
+                pid_path=pid_file, is_swaybg=lambda _p: False,
+            )
+            self.assertTrue(started)
+            self.assertEqual(events, [])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "444")
+
+            # New swaybg exiting early keeps the old PID alive and returns False.
+            events.clear()
+            started, _ = self.w.apply(
+                pick, str(self.bg), popen=lambda argv, **_k: FakeProc(555, exit_code=1),
+                sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg", kill=kill,
+                pid_path=pid_file, is_swaybg=lambda _p: True,
+            )
+            self.assertFalse(started)
+            self.assertEqual(events, [])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "444")
+
+            # 20 rapid switches leave exactly one tracked PID and stop only prior swaybg PIDs.
+            killed = []
+            for idx in range(20):
+                next_pid = 1000 + idx
+                started, _ = self.w.apply(
+                    pick, str(self.bg),
+                    popen=lambda argv, p=next_pid, **_k: FakeProc(p),
+                    sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg",
+                    kill=lambda pid, _sig: killed.append(pid),
+                    pid_path=pid_file, is_swaybg=lambda _p: True,
+                )
+                self.assertTrue(started)
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "1019")
+            self.assertEqual(len(killed), 20)
+            self.assertEqual(killed[0], 444)
+            self.assertEqual(killed[-1], 1018)
+
+    def test_apply_handles_stale_or_corrupt_pid_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_file = os.path.join(tmp, "darkos-swaybg.pid")
+            Path(pid_file).write_text("not-a-pid\n", encoding="utf-8")
+            killed = []
+            started, _ = self.w.apply(
+                "", str(self.bg), popen=lambda argv, **_k: type("P", (), {"pid": 777, "poll": lambda self: None})(),
+                sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg",
+                kill=lambda pid, _sig: killed.append(pid),
+                pid_path=pid_file, is_swaybg=lambda _p: True,
+            )
+            self.assertTrue(started)
+            self.assertEqual(killed, [])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "777")
 
     def test_apply_without_image_uses_plain_colour_and_without_swaybg_reports_it(self):
         events = []
         with tempfile.TemporaryDirectory() as empty:
-            started, resolved = self.w.apply("", empty,
-                run=lambda a, **_k: subprocess.CompletedProcess(a, 1, "", ""),
-                popen=lambda a, **_k: events.append(a), sleep=lambda _s: None,
-                which=lambda _n: "/usr/bin/swaybg")
+            pid_file = os.path.join(empty, "darkos-swaybg.pid")
+            started, resolved = self.w.apply(
+                "", empty,
+                popen=lambda a, **_k: events.append(a),
+                sleep=lambda _s: None,
+                which=lambda _n: "/usr/bin/swaybg",
+                pid_path=pid_file,
+            )
         self.assertEqual((started, resolved), (True, None))
         self.assertEqual(events[0], ["swaybg", "-c", self.w.FALLBACK_COLOR])
         self.assertEqual(self.w.apply("", which=lambda _n: None), (False, None))

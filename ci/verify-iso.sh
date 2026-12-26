@@ -194,11 +194,14 @@ payload=(
     etc/systemd/system/multi-user.target.wants/bluetooth.service
     etc/systemd/system/multi-user.target.wants/darkos-grub-repair.service
     etc/systemd/system/multi-user.target.wants/ensure-network.service
+    etc/systemd/system/multi-user.target.wants/darkos-live-ssh-fw.service
     etc/systemd/system/multi-user.target.wants/pacman-init.service
     etc/systemd/system/multi-user.target.wants/seatd.service
     etc/systemd/system/multi-user.target.wants/sshd.service
     etc/systemd/system/multi-user.target.wants/vmtoolsd.service
+    etc/systemd/system/darkos-live-ssh-fw.service
     etc/systemd/system/ensure-network.service
+    etc/nftables.conf
     etc/systemd/system/pacman-init.service
     root/.automated_script.sh
     root/.gnupg
@@ -238,8 +241,11 @@ payload=(
     usr/local/bin/darkos_shell/__init__.py
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
+    usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
     usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/palette.py
+    usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
@@ -274,6 +280,10 @@ payload=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-integrity-check.py
+    usr/local/bin/darkos-netwatch.py
+    usr/local/bin/darkos-protect.py
+    usr/local/bin/darkos-snapshot.py
     "${native_app_scripts[@]}"
     "${native_desktop_entries[@]}"
     etc/xdg/mimeapps.list
@@ -637,14 +647,21 @@ scripts=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-integrity-check.py
+    usr/local/bin/darkos-netwatch.py
+    usr/local/bin/darkos-protect.py
+    usr/local/bin/darkos-snapshot.py
     "${native_app_scripts[@]}"
 )
 readonly library_modules=(
     usr/local/bin/darkos_shell/__init__.py
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
+    usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
     usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/palette.py
+    usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
@@ -731,6 +748,7 @@ declare -A service_targets=(
     [NetworkManager]="/usr/lib/systemd/system/NetworkManager.service"
     [bluetooth]="/usr/lib/systemd/system/bluetooth.service"
     [darkos-grub-repair]="../darkos-grub-repair.service"
+    [darkos-live-ssh-fw]="../darkos-live-ssh-fw.service"
     [ensure-network]="../ensure-network.service"
     [pacman-init]="../pacman-init.service"
     [seatd]="/usr/lib/systemd/system/seatd.service"
@@ -777,6 +795,15 @@ for setting in \
         exit 1
     }
 done
+
+if grep -Eq '^[[:space:]]*tcp[[:space:]]+dport[[:space:]]+22[[:space:]]+accept' "$extracted/etc/nftables.conf"; then
+    printf 'Installed-system nftables.conf must not unconditionally allow TCP/22\n' >&2
+    exit 1
+fi
+grep -Fq 'ConditionPathExists=/run/archiso' "$extracted/etc/systemd/system/darkos-live-ssh-fw.service" || {
+    printf 'darkos-live-ssh-fw.service must be restricted to the live ISO\n' >&2
+    exit 1
+}
 
 pacman_init="$extracted/etc/systemd/system/pacman-init.service"
 for command in 'ExecStart=/usr/bin/pacman-key --init' \
