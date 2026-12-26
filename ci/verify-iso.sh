@@ -633,6 +633,25 @@ awk -F: '$1 == "darkos" && $3 == 1000 { found = 1 } END { exit !found }' \
     printf 'Live darkos primary group is missing or does not use GID 1000\n' >&2
     exit 1
 }
+awk -F: '
+    $1 == "root" || $1 == "darkos" {
+        seen[$1] = 1
+        if ($2 == "") {
+            printf "Live /etc/shadow has empty password field for %s\n", $1 > "/dev/stderr"
+            bad = 1
+        } else if ($2 !~ /^[!*]/) {
+            printf "Live /etc/shadow password for %s must be locked (not a static hash)\n", $1 > "/dev/stderr"
+            bad = 1
+        }
+    }
+    END {
+        if (!seen["root"] || !seen["darkos"]) {
+            printf "Live /etc/shadow is missing root or darkos entry\n" > "/dev/stderr"
+            exit 1
+        }
+        exit bad
+    }
+' "$extracted/etc/shadow"
 
 scripts=(
     root/.automated_script.sh

@@ -22,6 +22,12 @@ MULTI_USER_WANTS = ROOT / "airootfs/etc/systemd/system/multi-user.target.wants"
 BUILD_ISO = ROOT / "build-iso.sh"
 VERIFY_ISO = ROOT / "ci/verify-iso.sh"
 LIVE_CLEANUP = ROOT / "airootfs/etc/calamares/modules/shellprocess@live-cleanup.conf"
+CALAMARES_USERS = ROOT / "airootfs/etc/calamares/modules/users.conf"
+SHADOW_FILE = ROOT / "airootfs/etc/shadow"
+SUDOERS_LIVE = ROOT / "airootfs/etc/sudoers.d/darkos"
+AUTOLOGIN_CONF = ROOT / "airootfs/etc/systemd/system/getty@tty1.service.d/autologin.conf"
+TTY1_LOGIN = ROOT / "airootfs/usr/local/bin/darkos-tty1-login"
+GREETD_CONF = ROOT / "airootfs/etc/greetd/config.toml"
 HW_AUDIT = ROOT / "ci/hardware-audit.sh"
 
 _spec = importlib.util.spec_from_file_location("darkos_sandbox_launch", SANDBOX_PY)
@@ -92,6 +98,35 @@ class SecurityHardeningTests(unittest.TestCase):
             "/usr/bin/test ! -e /etc/ssh/sshd_config.d/20-darkos-live.conf",
         ):
             self.assertIn(expected, cleanup)
+
+    def test_live_shadow_accounts_are_locked_without_static_hashes(self):
+        seen = set()
+        for raw in SHADOW_FILE.read_text(encoding="utf-8").splitlines():
+            if not raw or raw.startswith("#"):
+                continue
+            parts = raw.split(":")
+            self.assertEqual(len(parts), 9, f"shadow entry for {parts[0]} must have 9 fields")
+            user, pw = parts[0], parts[1]
+            seen.add(user)
+            self.assertNotEqual(pw, "", f"shadow password for {user} must not be empty")
+            self.assertTrue(
+                pw.startswith(("!", "*")),
+                f"shadow password for {user} must be locked, not a static hash",
+            )
+        self.assertTrue({"root", "darkos"}.issubset(seen))
+
+    def test_live_local_install_workflow_and_root_password_setup_preserved(self):
+        sudoers = SUDOERS_LIVE.read_text(encoding="utf-8")
+        self.assertIn("darkos ALL=(ALL:ALL) NOPASSWD: ALL", sudoers)
+        self.assertTrue(AUTOLOGIN_CONF.is_file())
+        tty_login = TTY1_LOGIN.read_text(encoding="utf-8")
+        self.assertIn("/run/archiso", tty_login)
+        self.assertIn("agetty --autologin darkos", tty_login)
+        greetd = GREETD_CONF.read_text(encoding="utf-8")
+        self.assertIn("[initial_session]", greetd)
+        self.assertIn('user = "darkos"', greetd)
+        users_conf = CALAMARES_USERS.read_text(encoding="utf-8")
+        self.assertRegex(users_conf, r"(?m)^setRootPassword:\s*true\s*$")
 
     def test_hardware_audit_has_no_stale_ui_rules_reference(self):
         text = HW_AUDIT.read_text(encoding="utf-8")
