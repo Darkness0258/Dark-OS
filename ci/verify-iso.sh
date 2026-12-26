@@ -194,12 +194,11 @@ payload=(
     etc/systemd/system/multi-user.target.wants/bluetooth.service
     etc/systemd/system/multi-user.target.wants/darkos-grub-repair.service
     etc/systemd/system/multi-user.target.wants/ensure-network.service
-    etc/systemd/system/multi-user.target.wants/darkos-live-ssh-fw.service
     etc/systemd/system/multi-user.target.wants/pacman-init.service
     etc/systemd/system/multi-user.target.wants/seatd.service
-    etc/systemd/system/multi-user.target.wants/sshd.service
     etc/systemd/system/multi-user.target.wants/vmtoolsd.service
     etc/systemd/system/darkos-live-ssh-fw.service
+    etc/ssh/sshd_config.d/20-darkos-live.conf
     etc/systemd/system/ensure-network.service
     etc/systemd/zram-generator.conf
     etc/nftables.conf
@@ -337,6 +336,7 @@ required_files=(
     usr/lib/mpv-mpris/mpris.so
     etc/systemd/system/ensure-network.service
     etc/systemd/system/pacman-init.service
+    etc/ssh/sshd_config.d/20-darkos-live.conf
     usr/bin/calamares
     usr/bin/cage
     usr/bin/ckbcomp
@@ -762,11 +762,9 @@ declare -A service_targets=(
     [NetworkManager]="/usr/lib/systemd/system/NetworkManager.service"
     [bluetooth]="/usr/lib/systemd/system/bluetooth.service"
     [darkos-grub-repair]="../darkos-grub-repair.service"
-    [darkos-live-ssh-fw]="../darkos-live-ssh-fw.service"
     [ensure-network]="../ensure-network.service"
     [pacman-init]="../pacman-init.service"
     [seatd]="/usr/lib/systemd/system/seatd.service"
-    [sshd]="/usr/lib/systemd/system/sshd.service"
     [vmtoolsd]="/usr/lib/systemd/system/vmtoolsd.service"
 )
 for service in "${!service_targets[@]}"; do
@@ -814,10 +812,36 @@ if grep -Eq '^[[:space:]]*tcp[[:space:]]+dport[[:space:]]+22[[:space:]]+accept' 
     printf 'Installed-system nftables.conf must not unconditionally allow TCP/22\n' >&2
     exit 1
 fi
+for forbidden_want in sshd.service darkos-live-ssh-fw.service; do
+    if [[ -e "$extracted/etc/systemd/system/multi-user.target.wants/${forbidden_want}" || -L "$extracted/etc/systemd/system/multi-user.target.wants/${forbidden_want}" ]]; then
+        printf '%s must not be auto-enabled on live ISO boot\n' "$forbidden_want" >&2
+        exit 1
+    fi
+done
 grep -Fq 'ConditionPathExists=/run/archiso' "$extracted/etc/systemd/system/darkos-live-ssh-fw.service" || {
     printf 'darkos-live-ssh-fw.service must be restricted to the live ISO\n' >&2
     exit 1
 }
+if grep -Eq '^[[:space:]]*(\[Install\]|WantedBy=)' "$extracted/etc/systemd/system/darkos-live-ssh-fw.service"; then
+    printf 'darkos-live-ssh-fw.service must not define an [Install]/WantedBy target\n' >&2
+    exit 1
+fi
+live_sshd_dropin="$extracted/etc/ssh/sshd_config.d/20-darkos-live.conf"
+[[ "$(stat -c '%a' "$live_sshd_dropin")" == 644 ]] || {
+    printf '20-darkos-live.conf does not have mode 0644\n' >&2
+    exit 1
+}
+for directive in \
+    'PasswordAuthentication no' \
+    'KbdInteractiveAuthentication no' \
+    'PermitRootLogin no' \
+    'PubkeyAuthentication yes' \
+    'AuthenticationMethods publickey'; do
+    grep -Fxq "$directive" "$live_sshd_dropin" || {
+        printf '20-darkos-live.conf is missing required directive: %s\n' "$directive" >&2
+        exit 1
+    }
+done
 
 pacman_init="$extracted/etc/systemd/system/pacman-init.service"
 for command in 'ExecStart=/usr/bin/pacman-key --init' \

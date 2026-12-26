@@ -130,6 +130,7 @@ file_permissions=(
   ["/usr/local/bin/ensure-network"]="0:0:755"
   ["/etc/systemd/system/ensure-network.service"]="0:0:644"
   ["/etc/systemd/system/darkos-live-ssh-fw.service"]="0:0:644"
+  ["/etc/ssh/sshd_config.d/20-darkos-live.conf"]="0:0:644"
 )
 
 # zstd decompresses several times faster than xz, so launching apps and

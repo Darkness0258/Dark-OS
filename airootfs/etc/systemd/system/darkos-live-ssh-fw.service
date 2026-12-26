@@ -3,8 +3,11 @@ Description=DarkOS live-ISO-only SSH firewall rule (TCP/22)
 After=nftables.service
 Requires=nftables.service
 Before=sshd.service
-# Strictly live ISO only: installed systems keep TCP/22 closed unless the user
-# explicitly enables sshd and adds an inbound firewall rule.
+# Strictly live ISO only and manual/opt-in only (no [Install] target):
+# start explicitly with `systemctl start darkos-live-ssh-fw.service` when
+# live debugging over key-only SSH is intentionally required.
+# Installed systems keep TCP/22 closed unless the user explicitly enables sshd
+# and adds an inbound firewall rule.
 ConditionPathExists=/run/archiso
 
 [Service]
@@ -12,5 +15,3 @@ Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft add rule inet filter input tcp dport 22 accept
 
-[Install]
-WantedBy=multi-user.target

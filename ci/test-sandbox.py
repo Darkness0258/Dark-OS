@@ -17,6 +17,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SANDBOX_PY = ROOT / "airootfs/usr/local/bin/darkos-sandbox-launch.py"
 NFT_CONF = ROOT / "airootfs/etc/nftables.conf"
 LIVE_SSH_UNIT = ROOT / "airootfs/etc/systemd/system/darkos-live-ssh-fw.service"
+LIVE_SSHD_DROPIN = ROOT / "airootfs/etc/ssh/sshd_config.d/20-darkos-live.conf"
+MULTI_USER_WANTS = ROOT / "airootfs/etc/systemd/system/multi-user.target.wants"
+BUILD_ISO = ROOT / "build-iso.sh"
+VERIFY_ISO = ROOT / "ci/verify-iso.sh"
 LIVE_CLEANUP = ROOT / "airootfs/etc/calamares/modules/shellprocess@live-cleanup.conf"
 HW_AUDIT = ROOT / "ci/hardware-audit.sh"
 
@@ -28,15 +32,66 @@ _spec.loader.exec_module(sandbox)
 class SecurityHardeningTests(unittest.TestCase):
     def test_installed_nftables_has_default_deny_and_no_unconditional_ssh(self):
         text = NFT_CONF.read_text(encoding="utf-8")
-        self.assertRegex(text, r"policy\s+drop;")
+        input_chain = re.search(r"chain\s+input\s*\{([^}]*)\}", text, re.S)
+        self.assertIsNotNone(input_chain, "nftables.conf must define chain input")
+        self.assertRegex(input_chain.group(1), r"policy\s+drop;")
         self.assertIsNone(re.search(r"^\s*tcp\s+dport\s+22\s+accept", text, re.M))
 
-    def test_live_ssh_firewall_unit_is_live_only_and_cleaned_on_install(self):
+    def test_ssh_and_live_fw_are_not_auto_enabled(self):
+        for unit_name in ("sshd.service", "darkos-live-ssh-fw.service"):
+            self.assertFalse(
+                (MULTI_USER_WANTS / unit_name).exists(),
+                f"{unit_name} must not be present in multi-user.target.wants/",
+            )
+            self.assertFalse(
+                (MULTI_USER_WANTS / unit_name).is_symlink(),
+                f"{unit_name} must not be symlinked in multi-user.target.wants/",
+            )
+
+        build_text = BUILD_ISO.read_text(encoding="utf-8")
+        self.assertNotIn("multi-user.target.wants/sshd.service", build_text)
+        self.assertNotIn("multi-user.target.wants/darkos-live-ssh-fw.service", build_text)
+
+        verify_text = VERIFY_ISO.read_text(encoding="utf-8")
+        self.assertNotIn('[sshd]="/usr/lib/systemd/system/sshd.service"', verify_text)
+        self.assertNotIn('[darkos-live-ssh-fw]="../darkos-live-ssh-fw.service"', verify_text)
+        self.assertIn("etc/ssh/sshd_config.d/20-darkos-live.conf", verify_text)
+
+    def test_live_ssh_firewall_unit_is_live_only_manual_and_no_install_target(self):
         unit = LIVE_SSH_UNIT.read_text(encoding="utf-8")
         self.assertIn("ConditionPathExists=/run/archiso", unit)
         self.assertIn("tcp dport 22 accept", unit)
+        self.assertIsNone(re.search(r"^\s*\[Install\]\s*$", unit, re.M))
+        self.assertIsNone(re.search(r"^\s*WantedBy\s*=", unit, re.M))
+
+    def test_live_sshd_dropin_requires_pubkey_and_disables_password_and_root(self):
+        self.assertTrue(LIVE_SSHD_DROPIN.is_file(), "20-darkos-live.conf must exist")
+        lines = [
+            line.strip()
+            for line in LIVE_SSHD_DROPIN.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.strip().startswith("#")
+        ]
+        for required in (
+            "PasswordAuthentication no",
+            "KbdInteractiveAuthentication no",
+            "PermitRootLogin no",
+            "PubkeyAuthentication yes",
+            "AuthenticationMethods publickey",
+        ):
+            self.assertIn(required, lines)
+
+    def test_calamares_live_cleanup_removes_live_ssh_artifacts(self):
         cleanup = LIVE_CLEANUP.read_text(encoding="utf-8")
-        self.assertIn("darkos-live-ssh-fw.service", cleanup)
+        for expected in (
+            "/usr/bin/rm -f /etc/systemd/system/multi-user.target.wants/sshd.service",
+            "/usr/bin/test ! -e /etc/systemd/system/multi-user.target.wants/sshd.service",
+            "/usr/bin/rm -f /etc/systemd/system/multi-user.target.wants/darkos-live-ssh-fw.service /etc/systemd/system/darkos-live-ssh-fw.service",
+            "/usr/bin/test ! -e /etc/systemd/system/multi-user.target.wants/darkos-live-ssh-fw.service",
+            "/usr/bin/test ! -e /etc/systemd/system/darkos-live-ssh-fw.service",
+            "/usr/bin/rm -f /etc/ssh/sshd_config.d/20-darkos-live.conf",
+            "/usr/bin/test ! -e /etc/ssh/sshd_config.d/20-darkos-live.conf",
+        ):
+            self.assertIn(expected, cleanup)
 
     def test_hardware_audit_has_no_stale_ui_rules_reference(self):
         text = HW_AUDIT.read_text(encoding="utf-8")

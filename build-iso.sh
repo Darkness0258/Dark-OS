@@ -242,9 +242,7 @@ readonly runtime_symlinks=(
     etc/systemd/system/multi-user.target.wants/ensure-network.service
     etc/systemd/system/multi-user.target.wants/nftables.service
     etc/systemd/system/multi-user.target.wants/darkos-netwatch.service
-    etc/systemd/system/multi-user.target.wants/darkos-live-ssh-fw.service
     etc/systemd/system/multi-user.target.wants/seatd.service
-    etc/systemd/system/multi-user.target.wants/sshd.service
     etc/systemd/system/multi-user.target.wants/vmtoolsd.service
     etc/systemd/system/timers.target.wants/darkos-integrity-check.timer
     etc/systemd/system/timers.target.wants/darkos-snapshot.timer
@@ -257,9 +255,7 @@ declare -Ar runtime_symlink_targets=(
     [etc/systemd/system/multi-user.target.wants/ensure-network.service]="../ensure-network.service"
     [etc/systemd/system/multi-user.target.wants/nftables.service]="/usr/lib/systemd/system/nftables.service"
     [etc/systemd/system/multi-user.target.wants/darkos-netwatch.service]="../darkos-netwatch.service"
-    [etc/systemd/system/multi-user.target.wants/darkos-live-ssh-fw.service]="../darkos-live-ssh-fw.service"
     [etc/systemd/system/multi-user.target.wants/seatd.service]="/usr/lib/systemd/system/seatd.service"
-    [etc/systemd/system/multi-user.target.wants/sshd.service]="/usr/lib/systemd/system/sshd.service"
     [etc/systemd/system/multi-user.target.wants/vmtoolsd.service]="/usr/lib/systemd/system/vmtoolsd.service"
     [etc/systemd/system/timers.target.wants/darkos-integrity-check.timer]="../darkos-integrity-check.timer"
     [etc/systemd/system/timers.target.wants/darkos-snapshot.timer]="../darkos-snapshot.timer"

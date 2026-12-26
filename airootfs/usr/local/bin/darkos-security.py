@@ -169,7 +169,7 @@ class SecurityWindow(Gtk.ApplicationWindow):
                 lines.append("Firewall (nftables.service): Unknown")
         else:
             lines.append("Firewall (nftables.service): Unknown (systemd unavailable)")
-        lines.append("Inbound SSH (TCP/22): Default-deny on installed systems (live ISO only via darkos-live-ssh-fw.service)")
+        lines.append("Inbound SSH (TCP/22): Default-deny (opt-in, key-only on live ISO via darkos-live-ssh-fw.service)")
         # ClamAV engine + signatures
         if shutil.which("clamscan"):
             try:
