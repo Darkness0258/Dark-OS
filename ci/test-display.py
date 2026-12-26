@@ -254,7 +254,7 @@ class ApplyTests(unittest.TestCase):
 
     def test_no_answer_at_all(self):
         ok, message = display.apply_rule(self.rule(), FakeHypr([laptop()], mode="down"), sleep=no_sleep)
-        self.assertEqual((ok, message), (False, "Hyprland did not answer."))
+        self.assertEqual((ok, message), (False, "hyprctl eval failed (exit 127)"))
 
     def test_an_invalid_rule_never_reaches_hyprctl(self):
         hypr = FakeHypr([laptop()])
@@ -401,7 +401,10 @@ class DisplayPageTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.conf))
         page.keep_btn.clicked()
         self.assertEqual(self.saved, ["eDP-1,1920x1080@60.00,0x0,1.25,transform,0"])
-        self.assertIn("monitor = eDP-1,1920x1080@60.00,0x0,1.25,transform,0", Path(self.conf).read_text())
+        self.assertIn(
+            'hl.monitor({ output = "eDP-1", mode = "1920x1080@60.00", position = "0x0", scale = 1.25, transform = 0 }) -- eDP-1',
+            Path(self.conf).read_text(),
+        )
         self.assertFalse(page.banner.get_visible())
         self.assertTrue(pump(lambda: page.cards["eDP-1"].scale_combo.get_active_text() == "125%"),
                         "the page re-reads and shows the kept values")
