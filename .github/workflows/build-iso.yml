@@ -23,11 +23,20 @@ jobs:
       - name: Check out profile
         uses: actions/checkout@v4
       - name: Install ISO and AUR build dependencies
-        run: >-
-          pacman -Syu --needed --noconfirm archiso base-devel curl desktop-file-utils
-          git lua mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell
-          python-cairo python-gobject python-cryptography python-pillow vte3
-          poppler-glib xorg-server-xvfb xorg-xauth
+        run: |
+          set -euo pipefail
+          # Enable [multilib] to match Dark-OS's pacman.conf so live Store catalogue
+          # checks verify multilib packages (such as steam) against real Arch repos.
+          if ! grep -Eq '^\[multilib\]' /etc/pacman.conf; then
+            sed -i '/^#\[multilib\]/{N;s/#//g}' /etc/pacman.conf
+          fi
+          grep -Eq '^\[multilib\]' /etc/pacman.conf || {
+            printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+          }
+          pacman -Syu --needed --noconfirm archiso base-devel curl desktop-file-utils \
+            git lua mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell \
+            python-cairo python-gobject python-cryptography python-pillow vte3 \
+            poppler-glib xorg-server-xvfb xorg-xauth
       - name: Validate profile sources
         run: |
           set -euo pipefail
