@@ -4,6 +4,7 @@ screenshots, screen reader, update parsing, and the AI/wallpaper removal.
 No compositor needed; external tools are faked."""
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import tempfile
