@@ -1,0 +1,85 @@
+name: Bug Report
+description: Report a reproducible bug in Dark-OS (never post security vulnerabilities here)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For **security vulnerabilities**, please do **not** file a public issue — see [SECURITY.md](https://github.com/Darkness0258/Dark-OS/blob/main/SECURITY.md).
+
+  - type: input
+    id: version
+    attributes:
+      label: Dark-OS version / commit SHA
+      description: Output of `cat /etc/darkos-build-sha`, the release tag (e.g. `v203`), or `git rev-parse --short HEAD`.
+      placeholder: "e.g. v203 / 8159e55f"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Environment
+      options:
+        - Live ISO in VM (QEMU)
+        - Live ISO in VM (VMware Workstation)
+        - Installed system in VM
+        - Live ISO on physical hardware
+        - Installed system on physical hardware
+        - Automated test / CI / headless sway
+        - ISO build host (Arch Linux or Docker)
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware or VM configuration
+      description: Firmware mode (UEFI), CPU, GPU/driver, RAM, and VM 3D acceleration setting if applicable.
+      placeholder: "UEFI, 4 GB RAM, 2 CPUs, VMware 3D acceleration ON, ..."
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Clear, numbered steps so a maintainer or contributor can reproduce the problem.
+      placeholder: |
+        1. Boot ISO ...
+        2. Open ...
+        3. Click ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs and version info
+      description: Include `hyprctl version`, `hyprctl configerrors`, `/boot/grub/install.log` (for installer issues), or test output. Remove personal information, credentials, and private IPs before pasting.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Preflight checks
+      options:
+        - label: I searched existing issues to avoid filing a duplicate.
+          required: true
+        - label: I removed personal data, passwords, tokens, and private keys from all logs.
+          required: true
+        - label: This report does not describe an unpatched security vulnerability or exploit.
+          required: true
