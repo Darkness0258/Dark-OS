@@ -27,7 +27,7 @@ _settings = load_settings()
 # ── Modes ────────────────────────────────────────────────────────────
 # REDUCE_MOTION is consulted by the animation call sites that have been
 # wired to check it; the shell itself no longer animates anything of its
-# own (motion budget: compositor animations only, see hyprland.conf).
+# own (motion budget: compositor animations only, see hyprland.lua).
 REDUCE_MOTION = bool(_settings.get("reduce_motion"))
 HIGH_CONTRAST = bool(_settings.get("high_contrast"))
 
@@ -99,7 +99,7 @@ RADIUS_DIALOG = 24
 
 # ── Motion ───────────────────────────────────────────────────────────
 # Budget: compositor animations only, brief, never looping, nothing animates
-# while hidden. These are the targets hyprland.conf is tuned to (ms).
+# while hidden. These are the targets hyprland.lua is tuned to (ms).
 MOTION_WINDOW_MS = 200
 MOTION_WORKSPACE_MS = 250
 MOTION_PANEL_MS = 200

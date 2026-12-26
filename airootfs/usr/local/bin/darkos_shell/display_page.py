@@ -2,7 +2,7 @@
 
 Choosing something never changes the screen by itself: pick, press Apply, and
 the change goes live with a "Keep these settings?" banner and a countdown.
-Keep saves it (monitors.conf); Revert, the countdown reaching zero, or closing
+Keep saves it (monitors.lua); Revert, the countdown reaching zero, or closing
 Settings puts the previous mode back. All hyprctl calls run on worker threads.
 """
 import threading

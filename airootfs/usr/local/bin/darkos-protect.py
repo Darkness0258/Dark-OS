@@ -19,7 +19,7 @@ Scope, stated plainly rather than left implicit:
     same way. Not a gap, just a different mechanism for a different path.
 
 Runs as the desktop user, not root -- inotify doesn't need CAP_SYS_ADMIN.
-Launched via hyprland.conf's exec-once, the same mechanism every other
+Launched via hyprland.lua's hyprland.start hook, the same mechanism every other
 session daemon here uses (waybar, mako, hypridle, darkos-shell.py itself)
 -- checked start-hyprland first rather than assuming systemd --user was
 available: this project's session is tty1-autologin straight into

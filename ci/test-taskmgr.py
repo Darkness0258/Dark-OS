@@ -568,8 +568,8 @@ class TaskManagerWindowTests(unittest.TestCase):
         self.assertEqual(win.selected_proc().pid, 101)
 
     def test_the_launcher_binding_and_registration_exist(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text(encoding="utf-8")
-        self.assertIn("bind = CTRL SHIFT, Escape, exec, python /usr/local/bin/darkos-taskmgr.py", conf)
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertIn('hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd("python /usr/local/bin/darkos-taskmgr.py"))', conf)
         desktop = (ROOT / "airootfs/usr/share/applications/darkos-taskmgr.desktop").read_text(encoding="utf-8")
         self.assertIn("StartupWMClass=darkos-taskmgr", desktop)
 

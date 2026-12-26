@@ -138,6 +138,7 @@ readonly python_scripts=(
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hypr.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
@@ -172,6 +173,7 @@ readonly cmp_scripts=(
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hypr.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py

@@ -279,9 +279,9 @@ class WatcherTests(unittest.TestCase):
             os.close(again)
 
     def test_it_is_started_once_per_session_and_never_touches_gtk(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text(encoding="utf-8")
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text(encoding="utf-8")
         self.assertEqual(conf.count("darkos-power-watch.py"), 1)
-        self.assertIn("exec-once = sh -c 'sleep 5; exec python /usr/local/bin/darkos-power-watch.py'", conf)
+        self.assertIn("hl.exec_cmd(\"sh -c 'sleep 5; exec python /usr/local/bin/darkos-power-watch.py'\")", conf)
         import ast
         tree = ast.parse((BIN / "darkos-power-watch.py").read_text(encoding="utf-8"))
         imported = {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}

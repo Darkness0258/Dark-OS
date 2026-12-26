@@ -38,22 +38,22 @@ class PerfApplyTests(unittest.TestCase):
                 ["bash", str(BIN / "darkos-perf-apply"), "--no-reload", *args],
                 env=env, capture_output=True, text=True, timeout=20,
             )
-            conf = Path(home, ".config/hypr/conf.d/perf-auto.conf")
+            conf = Path(home, ".config/hypr/conf.d/perf-auto.lua")
             return result, conf.read_text() if conf.exists() else None
 
     def test_lite_disables_effects_and_transparency(self):
         result, conf = self.run_script('{"effects": "lite"}')
         self.assertEqual(result.returncode, 0, result.stderr)
-        for line in ("decoration:blur:enabled = false", "decoration:shadow:enabled = false",
-                     "animations:enabled = false", "decoration:rounding = 0",
-                     "windowrule = opacity 1.0 1.0"):
+        for line in ("blur = { enabled = false }", "shadow = { enabled = false }",
+                     "animations = { enabled = false }", "rounding = 0",
+                     'opacity = "1.0 override 1.0 override"'):
             self.assertIn(line, conf)
 
     def test_full_writes_no_overrides(self):
         result, conf = self.run_script('{\n  "effects": "full"\n}')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("blur:enabled", conf)
-        self.assertNotIn("windowrule", conf)
+        self.assertNotIn("blur =", conf)
+        self.assertNotIn("hl.window_rule", conf)
 
     def test_garbage_value_falls_back_to_a_valid_profile(self):
         result, conf = self.run_script('{"effects": "turbo"}')
@@ -322,8 +322,8 @@ class WallpaperTests(unittest.TestCase):
         self.assertEqual(calls[-1], "")
 
     def test_fallback_colour_matches_hyprland_background(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text()
-        self.assertIn("background_color = rgb(%s)" % self.w.FALLBACK_COLOR.lstrip("#"), conf)
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text()
+        self.assertIn('background_color = "rgb(%s)"' % self.w.FALLBACK_COLOR.lstrip("#"), conf)
 
 
 class RemovalTests(unittest.TestCase):
@@ -367,19 +367,18 @@ class RemovalTests(unittest.TestCase):
         self.assertEqual(offenders, [])
 
     def test_hyprland_conf_shape(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text()
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text()
         # Fallback colour = palette surface base (tokens.SURFACE_BASE);
         # tools/gen-theme.py --check (in test-design-tokens.py) keeps it in sync.
-        self.assertIn("background_color = rgb(060a11)", conf)
+        self.assertIn('background_color = "rgb(060a11)"', conf)
         self.assertIn("darkos-window-fx.py --wallpaper-apply", conf)
-        self.assertTrue(conf.rstrip().splitlines()[-1].startswith("source = ~/.config/hypr/conf.d/perf-auto.conf"),
-                        "perf-auto.conf must be the last line so Lite wins")
-        binds = [l for l in conf.splitlines() if l.startswith(("bind", "bindel", "bindl", "bindm"))]
-        keys = [l.split("=", 1)[1].split(",")[0:2] for l in binds if l.startswith("bind =")]
+        self.assertTrue(conf.rstrip().splitlines()[-1].startswith('load_optional(conf_dir .. "/perf-auto.lua")'),
+                        "perf-auto.lua must be the last line so Lite wins")
+        keys = re.findall(r'^hl\.bind\(([^,]+),', conf, flags=re.M)
         seen = {}
-        for mods, key in ((k[0].strip(), k[1].strip()) for k in keys):
-            self.assertNotIn((mods, key), seen, f"duplicate bind {mods} {key}")
-            seen[(mods, key)] = True
+        for key in (k.strip() for k in keys):
+            self.assertNotIn(key, seen, f"duplicate bind {key}")
+            seen[key] = True
 
 
 if __name__ == "__main__":

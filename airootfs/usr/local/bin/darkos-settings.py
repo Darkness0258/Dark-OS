@@ -1057,7 +1057,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         box.pack_start(scale, False, False, 0)
         box.pack_start(Gtk.Label(
             label="Applies to panels/dialogs on next shell restart. Hyprland's own window "
-                  "rounding (hyprland.conf) is separate and unaffected.",
+                  "rounding (hyprland.lua) is separate and unaffected.",
             xalign=0, wrap=True,
         ), False, False, 8)
         box.pack_start(self._choice_row("dock_position", "Dock position"), False, False, 8)

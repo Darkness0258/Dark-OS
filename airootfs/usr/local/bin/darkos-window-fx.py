@@ -110,8 +110,8 @@ SETTINGS_CATALOG = (
     ("accessibility", "Accessibility", "Magnifier, high contrast, captions, sticky keys"),
 )
 
-# Compositor fade-out animations (hyprland.conf: windowsOut 6, fade 7, i.e.
-# up to ~0.7 s) would otherwise be captured. Key binds capture at once; the
+# Compositor fade-out animations (hyprland.lua: windowsOut 2, fade 2, i.e.
+# ~0.2 s) would otherwise be captured. Key binds capture at once; the
 # search box asks for SNIP_SEARCH_DELAY because its own window is still
 # closing, and a region capture always waits SNIP_PICK_SETTLE after the pick
 # so slurp's selection overlay has faded. Chosen from those animation
@@ -163,43 +163,48 @@ DESKTOP_DIRS = (
 
 
 def _hyprctl_json(subcommand):
-    try:
-        output = subprocess.run(
-            ["hyprctl", subcommand, "-j"],
-            capture_output=True, text=True, timeout=2,
-        ).stdout
-        return json.loads(output)
-    except Exception:
-        return None
+    from darkos_shell import hypr
+    ok, data = hypr.run_json(subcommand, timeout=2)
+    return data if ok else None
 
 
 def _hyprctl_getoption(name):
-    try:
-        output = subprocess.run(
-            ["hyprctl", "getoption", name, "-j"],
-            capture_output=True, text=True, timeout=2,
-        ).stdout
-        return json.loads(output)
-    except Exception:
-        return None
+    from darkos_shell import hypr
+    ok, data = hypr.get_option(name, timeout=2)
+    return data if ok else None
 
 
 def _dispatch(*args):
-    try:
-        subprocess.run(["hyprctl", "dispatch", *args], timeout=2, capture_output=True)
-    except Exception:
-        pass
+    from darkos_shell import hypr
+    if not args:
+        return
+    cmd = args[0]
+    if cmd == "focuswindow" and len(args) >= 2:
+        hypr.focus_window(args[1])
+    elif cmd == "workspace" and len(args) >= 2:
+        hypr.focus_workspace(args[1])
+    elif cmd == "togglefloating":
+        hypr.toggle_floating(args[1] if len(args) >= 2 else None)
+    elif cmd == "pin":
+        hypr.pin_window(args[1] if len(args) >= 2 else None)
+    elif cmd == "moveactive" and len(args) >= 4 and args[1] == "exact":
+        hypr.move_window_exact(int(args[2]), int(args[3]))
+    elif cmd == "resizeactive" and len(args) >= 4 and args[1] == "exact":
+        hypr.resize_window_exact(int(args[2]), int(args[3]))
+    elif cmd == "movewindowpixel" and len(args) >= 4 and args[1] == "exact":
+        y_str, _, addr = args[3].partition(",")
+        hypr.move_window_exact(int(args[2]), int(y_str), addr or None)
+    elif cmd == "resizewindowpixel" and len(args) >= 4 and args[1] == "exact":
+        h_str, _, addr = args[3].partition(",")
+        hypr.resize_window_exact(int(args[2]), int(h_str), addr or None)
+    else:
+        hypr.dispatch(" ".join(str(a) for a in args), args, timeout=2)
 
 
 def _keyword(key, value):
-    try:
-        result = subprocess.run(
-            ["hyprctl", "keyword", key, str(value)],
-            capture_output=True, text=True, timeout=2,
-        )
-        return result.returncode == 0
-    except Exception:
-        return False
+    from darkos_shell import hypr
+    ok, _msg = hypr.set_option(key, value, timeout=2)
+    return ok
 
 
 def visible_clients(clients):

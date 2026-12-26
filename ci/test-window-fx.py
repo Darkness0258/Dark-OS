@@ -359,7 +359,7 @@ class SnipTests(unittest.TestCase):
         for key in ("screenshot-region", "screenshot-screen"):
             argv = next(a for k, _n, _kw, a in fx.ACTION_CATALOG if k == key)
             self.assertEqual(argv[argv.index("--delay") + 1], fx.SNIP_SEARCH_DELAY)
-        self.assertGreater(float(fx.SNIP_SEARCH_DELAY), 0.7)  # hyprland.conf: windowsOut 6 / fade 7
+        self.assertGreater(float(fx.SNIP_SEARCH_DELAY), 0.2)  # hyprland.lua: windowsOut 2 / fade 2
 
     def test_a_key_bound_full_screen_capture_does_not_wait_at_all(self):
         run = Mock(return_value=self._result())

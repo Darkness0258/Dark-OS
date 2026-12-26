@@ -3,7 +3,7 @@
 
 Vault and Encrypt use PBKDF2-HMAC-SHA256 and authenticated Fernet encryption.
 Shield runs cancellable, on-demand ClamAV scans and continuous protection
-(darkos-protect.py, launched separately via hyprland.conf) on Downloads and
+(darkos-protect.py, launched separately via hyprland.lua) on Downloads and
 Desktop; both quarantine through the same shield.scan_and_quarantine path,
 reviewed and restored from the Quarantine tab. System integrity baselines
 (rkhunter/AIDE) are not enabled yet.

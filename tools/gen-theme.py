@@ -9,7 +9,7 @@ from the same palette (darkos_shell/palette.py) and checked in CI:
     python3 tools/gen-theme.py --check  # exit 1 if any file has drifted
 
 Whole files (waybar/style.css, mako/config, regreet.css) are rendered from
-templates. Hand-maintained files (hyprlock.conf, hyprland.conf, Calamares
+templates. Hand-maintained files (hyprlock.conf, hyprland.lua, Calamares
 branding) only have their colour lines rewritten.
 
 These files use the *default* accent. A custom accent set in Settings
@@ -337,11 +337,12 @@ def patch_hyprlock(text):
 
 
 def patch_hyprland(text):
-    text = _sub_line(text, r"^(\s*)col\.active_border = rgba\([0-9a-fA-F]{8}\)( rgba\([0-9a-fA-F]{8}\) \d+deg)?$",
-                     rf"\1col.active_border = rgba({bare(ACCENT)}cc)", "active border")
-    text = _sub_line(text, r"^(\s*)col\.inactive_border = rgba\([0-9a-fA-F]{8}\)$",
-                     rf"\1col.inactive_border = rgba({bare(P['text'])}1f)", "inactive border")
-    text = _sub_line(text, r"background_color = rgb\([0-9a-fA-F]{6}\)", f"background_color = rgb({bare(P['bg_base'])})", "background")
+    text = _sub_line(text, r'^(\s*)active_border = "rgba\([0-9a-fA-F]{8}\)"',
+                     rf'\1active_border = "rgba({bare(ACCENT)}cc)"', "active border")
+    text = _sub_line(text, r'^(\s*)inactive_border = "rgba\([0-9a-fA-F]{8}\)"',
+                     rf'\1inactive_border = "rgba({bare(P["text"])}1f)"', "inactive border")
+    text = _sub_line(text, r'background_color = "rgb\([0-9a-fA-F]{6}\)"',
+                     f'background_color = "rgb({bare(P["bg_base"])})"', "background")
     return text
 
 
@@ -372,7 +373,7 @@ def patch_wallpapers(text):
 
 PATCHES = {
     AIROOTFS / "etc/xdg/hypr/hyprlock.conf": patch_hyprlock,
-    AIROOTFS / "etc/xdg/hypr/hyprland.conf": patch_hyprland,
+    AIROOTFS / "etc/xdg/hypr/hyprland.lua": patch_hyprland,
     AIROOTFS / "usr/share/calamares/branding/darkos/branding.desc": patch_calamares_desc,
     AIROOTFS / "usr/share/calamares/branding/darkos/show.qml": patch_calamares_qml,
     AIROOTFS / "usr/local/bin/darkos_shell/wallpapers.py": patch_wallpapers,
