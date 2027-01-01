@@ -44,7 +44,7 @@ Run tests with `PYTHONDONTWRITEBYTECODE=1` so `__pycache__` never pollutes the r
 
 - Shell/app Python edits under `/usr/local/bin/`: restart `darkos-shell.py` (`pkill -f darkos-shell.py; python /usr/local/bin/darkos-shell.py &`).
 - Waybar edits under `/etc/xdg/waybar/`: `killall waybar && waybar &`.
-- Hyprland Lua edits under `~/.config/hypr/hyprland.lua`: `hyprctl reload; hyprctl configerrors`.
+- Hyprland Lua edits under `/etc/xdg/hypr/hyprland.lua`: `hyprctl reload; hyprctl configerrors`. Do not keep a copy in `~/.config/hypr/`: it would hide package updates and the system config.
 - Theme palette edits (`darkos_shell/palette.py`): run `python3 tools/gen-theme.py` and verify `--check`.
 
 ## 5. Mandatory registration checklist
