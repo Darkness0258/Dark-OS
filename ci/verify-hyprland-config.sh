@@ -47,18 +47,36 @@ for dropin in "$XDG_CONFIG_HOME/hypr/conf.d/perf-auto.lua" \
     luac -p "$dropin"
 done
 
+shipped_config="$root/airootfs/etc/xdg/hypr/hyprland.lua"
+
+# Hyprland 0.57 --verify-config segfaults when run as root: the instance path
+# is empty, so root binds /.socket2.sock and adds it to a loop that verify
+# mode never created (hyprwm/Hyprland; fedora-hypr PR #17). Run it as nobody
+# when the CI container is root. `--i-am-really-stupid` is only needed for root.
+run_prefix=()
+if ((EUID == 0)); then
+    if command -v runuser >/dev/null 2>&1 && id -u nobody >/dev/null 2>&1; then
+        chown -R "$(id -u nobody):$(id -g nobody)" "$tmp"
+        run_prefix=(runuser -u nobody -- env
+            HOME="$HOME" XDG_CONFIG_HOME="$XDG_CONFIG_HOME" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR")
+    else
+        printf 'verify-hyprland-config: refuse to run Hyprland --verify-config as root without runuser/nobody\n' >&2
+        exit 1
+    fi
+fi
+
 verify() {
-    Hyprland --verify-config --i-am-really-stupid -c "$1"
+    "${run_prefix[@]}" Hyprland --verify-config -c "$1"
 }
 
-if ! verify airootfs/etc/xdg/hypr/hyprland.lua; then
+if ! verify "$shipped_config"; then
     printf 'verify-hyprland-config: shipped hyprland.lua failed Hyprland --verify-config\n' >&2
     exit 1
 fi
 
 # Negative control: a wrong option name must fail and be named in the output.
 bad="$tmp/hyprland-bad.lua"
-cp airootfs/etc/xdg/hypr/hyprland.lua "$bad"
+cp "$shipped_config" "$bad"
 printf '\nhl.monitor({ output = "", bogus_field = 1 })\n' >> "$bad"
 out="$tmp/bad.out"
 if verify "$bad" >"$out" 2>&1; then

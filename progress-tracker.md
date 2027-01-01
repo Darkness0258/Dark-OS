@@ -510,3 +510,8 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   check fails on `bogus_field = 1` (output must name it).
 - Verified: `bash -n`; drop-in generation and Lua loading in WSL Kali. Not verified locally:
   Hyprland's parser (not installed in WSL). Arch CI is the proof.
+
+- **1.1 follow-up:** the first Arch CI run segfaulted in `Hyprland --verify-config` as root. Hyprland 0.57 bug
+  (empty instance path binds `/.socket2.sock`; verified in the CI log and hyprwm discussions / fedora-hypr PR
+  #17). The script now runs Hyprland through `runuser -u nobody -- env HOME=... XDG_CONFIG_HOME=...
+  XDG_RUNTIME_DIR=...` (temp dirs chowned to nobody) and drops `--i-am-really-stupid` (root only).
