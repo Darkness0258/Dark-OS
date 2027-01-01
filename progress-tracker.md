@@ -567,3 +567,13 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   could not load " .. path, duration = 10000 })` in addition to stderr.
 - `ci/test-hypr.py` adds cache hit / fake-runner non-cache / failed-probe non-cache / notification tests;
   20 tests pass in WSL Kali; `py_compile` and `luac -p` pass. Not verified: live Hyprland notification.
+
+## 2027-01-01 - Arch CI green and FREEBUFF ticks
+
+- PR #13 (`calm-dark` -> `main`) run 53213079592 on `40877eb`: **success**. It ran validation
+  (including `ci/verify-hyprland-config.sh` as `nobody`, which passed), all regression commands,
+  the full `build-iso.sh` (with the branding hook and loader title rewrite), and `ci/verify-iso.sh`
+  (os-release/hostname/foot/hypridle checks). The WSL Kali replay at `40877eb`: 39/42 pass, same
+  three environment failures (vercmp, /run/media as non-root, GTK 3.24.52 focus test).
+- FREEBUFF.md ticks: 0.1-0.4 and 1.1-1.6. **1.7 (merge `calm-dark` into `main` and release) is
+  not done: it needs Hamza's approval.** Phase 2 (2.1-2.4) needs Hamza to boot the ISO.
