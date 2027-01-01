@@ -177,6 +177,11 @@ class ShippedLuaConfigTests(unittest.TestCase):
             self.assertEqual(cleaned.count(opener), cleaned.count(closer),
                              f"unbalanced {opener}{closer} in hyprland.lua")
 
+    def test_foot_terminal_bind_is_present(self):
+        text = HYPR_LUA.read_text(encoding="utf-8")
+        self.assertIn('hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("foot"))', text)
+        self.assertIn("\nfoot\n", (ROOT / "packages.x86_64").read_text(encoding="utf-8"))
+
     def test_hypridle_uses_lua_dpms_syntax(self):
         text = HYPRIDLE_CONF.read_text(encoding="utf-8")
         self.assertIn('hl.dsp.dpms({ action = "enable" })', text)

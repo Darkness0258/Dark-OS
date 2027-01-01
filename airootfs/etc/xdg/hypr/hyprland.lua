@@ -202,6 +202,8 @@ local mainMod = "SUPER"
 -- "The Void" terminal & shell shortcuts
 hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("sh /usr/local/bin/the-void.sh"))
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd("sh /usr/local/bin/the-void.sh"))
+-- Plain foot terminal: survives a broken Python/GTK toolchain.
+hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd("foot"))
 hl.bind(mainMod .. " + C", hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exit())
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("python /usr/local/bin/darkos-window-fx.py --search"))

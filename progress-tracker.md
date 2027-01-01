@@ -515,3 +515,12 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   (empty instance path binds `/.socket2.sock`; verified in the CI log and hyprwm discussions / fedora-hypr PR
   #17). The script now runs Hyprland through `runuser -u nobody -- env HOME=... XDG_CONFIG_HOME=...
   XDG_RUNTIME_DIR=...` (temp dirs chowned to nobody) and drops `--i-am-really-stupid` (root only).
+
+## 2027-01-01 - FREEBUFF.md 1.2 Fallback terminal
+
+- `foot` added to `packages.x86_64`, `packaging/darkos-config/PKGBUILD` depends, and `usr/bin/foot` to both
+  `payload` and `required_files` in `ci/verify-iso.sh`.
+- `airootfs/etc/xdg/hypr/hyprland.lua` binds `mainMod + SHIFT + Return` to `hl.dsp.exec_cmd("foot")`.
+  `ci/test-hypr.py` asserts the bind and the package entry; 15 tests pass, old config had no bind.
+- `docs/RECOVERY.md` §3 now says the live ISO locks `root` and `darkos`, so `Ctrl+Alt+F3` only works on an
+  installed system. Not verified: ISO build with foot, booted session.

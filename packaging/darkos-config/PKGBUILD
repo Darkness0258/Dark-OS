@@ -6,7 +6,7 @@ pkgdesc='Dark-OS Calm Dark desktop, compositor, login, and system configuration'
 arch=('any')
 url='https://github.com/Darkness0258/Dark-OS'
 license=('MIT')
-depends=('hyprland' 'hyprlock' 'hypridle' 'waybar' 'mako' 'greetd' 'greetd-regreet' 'cage' 'plymouth' 'zram-generator')
+depends=('hyprland' 'hyprlock' 'hypridle' 'waybar' 'mako' 'foot' 'greetd' 'greetd-regreet' 'cage' 'plymouth' 'zram-generator')
 backup=(
   'etc/xdg/hypr/hyprland.lua'
   'etc/xdg/hypr/hypridle.conf'

@@ -208,6 +208,7 @@ payload=(
     usr/bin/calamares
     usr/bin/cage
     usr/bin/ckbcomp
+    usr/bin/foot
     usr/bin/hypridle
     usr/bin/hyprlock
     usr/bin/plymouth-set-default-theme
@@ -340,6 +341,7 @@ required_files=(
     usr/bin/calamares
     usr/bin/cage
     usr/bin/ckbcomp
+    usr/bin/foot
     usr/bin/hypridle
     usr/bin/hyprlock
     usr/bin/plymouth-set-default-theme

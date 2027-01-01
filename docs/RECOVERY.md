@@ -33,7 +33,7 @@ Boot a live ISO / rescue environment to swap the subvolume referenced by `/etc/f
 
 ## 3. Recovering from a failed graphics renderer or black screen
 
-Switch to a text console with `Ctrl+Alt+F3`, log in, and force software rendering:
+On an **installed system**, switch to a text console with `Ctrl+Alt+F3`, log in, and force software rendering. On the **live ISO**, `root` and `darkos` are locked, so `Ctrl+Alt+F3` cannot log in; this step works only on an installed system.
 
 ```bash
 mkdir -p ~/.config/darkos
