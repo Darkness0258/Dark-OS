@@ -174,6 +174,9 @@ payload=(
     etc/calamares/modules/welcome.conf
     etc/group
     etc/gshadow
+    etc/hostname
+    etc/os-release
+    etc/pacman.d/hooks/darkos-branding.hook
     etc/greetd/config.toml
     etc/greetd/regreet.css
     etc/greetd/regreet.toml
@@ -320,6 +323,9 @@ required_files=(
     etc/calamares/modules/welcome.conf
     etc/group
     etc/gshadow
+    etc/hostname
+    etc/os-release
+    etc/pacman.d/hooks/darkos-branding.hook
     etc/greetd/config.toml
     etc/greetd/regreet.css
     etc/greetd/regreet.toml
@@ -394,6 +400,15 @@ for relative in "${required_files[@]}"; do
         exit 1
     fi
 done
+
+grep -Fxq 'NAME="DarkOS"' "$extracted/etc/os-release" || {
+    printf 'ISO /etc/os-release is not branded DarkOS\n' >&2
+    exit 1
+}
+if [[ "$(tr -d '\r\n' < "$extracted/etc/hostname")" != darkos ]]; then
+    printf 'ISO /etc/hostname is not darkos\n' >&2
+    exit 1
+fi
 
 # The Arch package installs an absolute link. Following it with test -s (or
 # readlink -f) outside a chroot would inspect the build host's /usr/lib instead

@@ -469,6 +469,12 @@ mapfile -d '' -t live_loader_entries < <(
     exit 1
 }
 for loader_entry in "${live_loader_entries[@]}"; do
+    sed -i -E 's/^(title[[:space:]]+)Arch Linux install medium/\1DarkOS/' "${loader_entry}"
+    grep -Eq '^title[[:space:]]+DarkOS' "${loader_entry}" || {
+        printf 'Live boot entry is not branded DarkOS: %s\n' \
+            "${loader_entry}" >&2
+        exit 1
+    }
     sed -i -E \
         '/^options[[:space:]]/ { /(^|[[:space:]])splash([[:space:]]|$)/! s/$/ quiet splash/; }' \
         "${loader_entry}"
