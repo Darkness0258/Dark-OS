@@ -557,3 +557,13 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   to `payload` and `required_files`, then asserts `NAME="DarkOS"` and hostname `darkos`.
 - Verified: `bash -n` on both scripts; files have LF/ASCII. Not verified locally: hook execution and
   the built ISO (Arch CI is the proof).
+
+## 2027-01-01 - FREEBUFF.md 1.6 Version probe cache + drop-in notification
+
+- `darkos_shell/hypr.py` caches `detect_version()` only when the probe succeeds and `run is default_run`;
+  failed probes and fake runners bypass/fill nothing. Repeated `dispatch()` no longer runs `hyprctl
+  version -j` each time in production.
+- `hyprland.lua` `load_optional` failure branch calls `pcall(hl.notification.create, { text = "DarkOS:
+  could not load " .. path, duration = 10000 })` in addition to stderr.
+- `ci/test-hypr.py` adds cache hit / fake-runner non-cache / failed-probe non-cache / notification tests;
+  20 tests pass in WSL Kali; `py_compile` and `luac -p` pass. Not verified: live Hyprland notification.

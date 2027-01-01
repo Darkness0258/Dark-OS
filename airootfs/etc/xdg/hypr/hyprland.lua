@@ -20,6 +20,7 @@ local function load_optional(path)
         if not ok then
             -- Never abort the entire desktop session on a malformed optional drop-in.
             io.stderr:write("darkos hyprland.lua: failed to load " .. path .. ": " .. tostring(err) .. "\n")
+            pcall(hl.notification.create, { text = "DarkOS: could not load " .. path, duration = 10000 })
         end
     end
 end

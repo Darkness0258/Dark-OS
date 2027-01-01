@@ -54,6 +54,43 @@ class HyprAdapterTests(unittest.TestCase):
         ok, raw, ver = hypr.detect_version(run=runner)
         self.assertEqual((ok, ver), (True, (0, 56, 2)))
 
+    def test_successful_default_version_probe_is_cached_but_fake_and_failed_ones_are_not(self):
+        class Done:
+            returncode = 0
+            stdout = json.dumps({"tag": "v0.57.2"})
+            stderr = ""
+
+        calls = []
+        orig_run = hypr.subprocess.run
+        hypr._CACHED_VERSION = None
+        try:
+            hypr.subprocess.run = lambda argv, **kw: calls.append(list(argv)) or Done()
+            self.assertEqual(hypr.detect_version(), (True, "v0.57.2", (0, 57, 2)))
+            self.assertEqual(hypr.detect_version(), (True, "v0.57.2", (0, 57, 2)))
+            self.assertEqual(len(calls), 1, "a successful default_run probe must be cached")
+        finally:
+            hypr.subprocess.run = orig_run
+            hypr._CACHED_VERSION = None
+
+        stub = StubRunner([(0, json.dumps({"tag": "v0.57.2"})),
+                           (0, json.dumps({"tag": "v0.57.2"}))])
+        hypr.detect_version(run=stub)
+        hypr.detect_version(run=stub)
+        self.assertEqual(len(stub.calls), 2, "fake runners must not use or fill the cache")
+
+        hypr._CACHED_VERSION = None
+        calls.clear()
+        try:
+            hypr.subprocess.run = lambda argv, **kw: calls.append(list(argv)) or Done()
+            Done.returncode = 1
+            Done.stdout = ""
+            self.assertFalse(hypr.detect_version()[0])
+            self.assertFalse(hypr.detect_version()[0])
+            self.assertEqual(len(calls), 4, "failed probes (version -j + text) are not cached")
+        finally:
+            hypr.subprocess.run = orig_run
+            hypr._CACHED_VERSION = None
+
     def test_is_lua_mode_defaults_true_when_unreachable(self):
         self.assertTrue(hypr.is_lua_mode(run=StubRunner([(127, "hyprctl is not installed")])))
 
@@ -236,6 +273,10 @@ class ShippedLuaConfigTests(unittest.TestCase):
         for opener, closer in (("(", ")"), ("{", "}")):
             self.assertEqual(cleaned.count(opener), cleaned.count(closer),
                              f"unbalanced {opener}{closer} in hyprland.lua")
+
+    def test_failed_drop_in_also_shows_a_notification(self):
+        text = HYPR_LUA.read_text(encoding="utf-8")
+        self.assertIn('pcall(hl.notification.create, { text = "DarkOS: could not load " .. path, duration = 10000 })', text)
 
     def test_foot_terminal_bind_is_present(self):
         text = HYPR_LUA.read_text(encoding="utf-8")

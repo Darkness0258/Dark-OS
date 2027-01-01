@@ -21,6 +21,9 @@ from typing import Any
 
 DEFAULT_TIMEOUT = 3
 LUA_CONFIG_MIN_VERSION = (0, 55)
+# Only a successful probe through the real runner is cached; tests pass their
+# own `run` callable and must always see their stub called.
+_CACHED_VERSION: tuple[bool, str, tuple[int, int, int] | None] | None = None
 
 _VERSION_RE = re.compile(r"(?:^|[^0-9])(\d+)\.(\d+)(?:\.(\d+))?(?![0-9])")
 _ERROR_TEXT_RE = re.compile(
@@ -120,6 +123,11 @@ def _output_is_error(code: int, output: str) -> bool:
 
 def detect_version(run=default_run, timeout: float = DEFAULT_TIMEOUT) -> tuple[bool, str, tuple[int, int, int] | None]:
     """Return (ok, raw_version_text, (major, minor, patch) or None)."""
+    global _CACHED_VERSION
+    use_cache = run is default_run
+    if use_cache and _CACHED_VERSION is not None:
+        return _CACHED_VERSION
+    result: tuple[bool, str, tuple[int, int, int] | None] | None = None
     code, out = run(["hyprctl", "version", "-j"], timeout=timeout)
     if code == 0 and out.strip():
         try:
@@ -131,14 +139,19 @@ def detect_version(run=default_run, timeout: float = DEFAULT_TIMEOUT) -> tuple[b
             if raw:
                 m = _VERSION_RE.search(raw)
                 ver = (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else None
-                return True, raw, ver
-    code, out = run(["hyprctl", "version"], timeout=timeout)
-    if code != 0 or not out.strip():
-        return False, out or "Hyprland is not running", None
-    first = out.splitlines()[0].strip()
-    m = _VERSION_RE.search(first)
-    ver = (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else None
-    return True, first, ver
+                result = (True, raw, ver)
+    if result is None:
+        code, out = run(["hyprctl", "version"], timeout=timeout)
+        if code != 0 or not out.strip():
+            result = (False, out or "Hyprland is not running", None)
+        else:
+            first = out.splitlines()[0].strip()
+            m = _VERSION_RE.search(first)
+            ver = (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else None
+            result = (True, first, ver)
+    if use_cache and result[0]:
+        _CACHED_VERSION = result
+    return result
 
 
 def is_lua_mode(run=default_run, timeout: float = DEFAULT_TIMEOUT) -> bool:
