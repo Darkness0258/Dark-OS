@@ -485,3 +485,17 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   there.
 - **Verified here:** all 32 commands pass on Ubuntu 24.04 with Adwaita 46 and with Adwaita 51 (693 tests).
   **Not verified:** a real Arch run, the catalogue check, the ISO build, Hyprland.
+
+## 2027-01-01 - FREEBUFF.md Phase 0
+
+- **0.1 Landed on `calm-dark`.** Fast-forwarded `calm-dark` from `543b881` through `origin/main`
+  (`639056d`) to `origin/feat/darkos-complete-platform` (`032652a`) and pushed.
+- **0.2 Docs.** `AGENTS.md` now says "Read `CLAUDE.md` before changing anything." Fixed the six
+  stale `hyprland.conf` / `perf-auto.conf` mentions in `CLAUDE.md` to match `hyprland.lua` and
+  `perf-auto.lua` (commit `1623030`).
+- **0.3 Tests from Windows/WSL Kali.** 39 of 42 workflow commands pass in `~/darkos-test`.
+  Failures: `ci/test-build-bootstrap.sh` (no `vercmp`, expected), `ci/test-continuous-protection.py`
+  (needs write access to `/run/media`, passes as root), `ci/test-welcome.py` focus test (fails on
+  Kali's GTK 3.24.52 / Python 3.14; not seen on Ubuntu 24.04). Arch CI decides.
+- **0.4 PR.** Opened PR #13 (`calm-dark` -> `main`). Not merged.
+- **Not verified:** Arch CI result, ISO build, Hyprland boot. Next: task 1.1.

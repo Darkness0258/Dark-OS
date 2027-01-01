@@ -325,6 +325,8 @@ Screenshots on headless sway (no blur, no Hyprland) are a layout check, not a lo
 
 ## Where we left off (2026-11-24)
 
+**2027-01-01 update (FREEBUFF.md Phase 0).** `calm-dark` was fast-forwarded to `032652a` (main + `feat/darkos-complete-platform`) and pushed; `AGENTS.md` now requires reading this file and the `hyprland.conf` references above are updated to `hyprland.lua` (`1623030`). PR #13 targets `main` (not merged). WSL Kali replay of the workflow commands: 39/42 pass; `test-build-bootstrap.sh` needs `vercmp`, `test-continuous-protection.py` needs root, and `test-welcome.py`'s focus test fails on Kali GTK 3.24.52/Python 3.14 (Arch CI decides). Next: CI on PR #13, then FREEBUFF.md task 1.1 (`ci/verify-hyprland-config.sh`).
+
 **2026-11-26 update.** CI for the 2026-11-24 patch was red in `ci/test-ui-consistency.py`: `emblem-ok-symbolic`
 (named by `darkos-gaming.py` and `darkos-devhub.py`) is not in current Adwaita, so those two status rows drew the
 generic placeholder on the ISO as well. Fixed with `object-select-symbolic`; `RemovedIconTests` guards it where the
