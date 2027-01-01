@@ -6,6 +6,7 @@
 import importlib.util
 import os
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -145,10 +146,28 @@ class RenderTests(unittest.TestCase):
         self.assertEqual(power.parse_timeouts(power.render_hypridle(10, 0)), [(600, "loginctl lock-session")])
         self.assertEqual(power.parse_timeouts(power.render_hypridle(0, 0)), [])
 
-    def test_the_verify_iso_rules_are_still_what_this_test_assumes(self):
+    def test_the_hypridle_guard_script_rejects_display_off_and_accepts_shipped_configs(self):
+        script = ROOT / "ci/check-hypridle.sh"
+        self.assertTrue(script.is_file())
         verify = (ROOT / "ci/verify-iso.sh").read_text(encoding="utf-8")
-        self.assertIn("hyprctl dispatch dpms off", verify)
-        self.assertIn("hypridle must not disable outputs", verify)
+        self.assertIn('check-hypridle.sh" "$hypridle_config"', verify)
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(text, name):
+                path = os.path.join(tmp, name)
+                Path(path).write_text(text, encoding="utf-8")
+                return subprocess.run(["bash", str(script), path], capture_output=True, text=True)
+
+            shipped = (ROOT / "airootfs/etc/xdg/hypr/hypridle.conf").read_text(encoding="utf-8")
+            self.assertEqual(run(shipped, "shipped.conf").returncode, 0)
+            self.assertEqual(run(power.render_hypridle(5, 30, "ac"), "generated.conf").returncode, 0)
+            for i, bad in enumerate((
+                "after_sleep_cmd = hyprctl dispatch dpms off\n",
+                "after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'\n",
+                "after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms()'\n",
+            )):
+                result = run(bad, f"bad{i}.conf")
+                self.assertNotEqual(result.returncode, 0, bad)
+                self.assertIn("must not disable outputs", result.stderr)
 
 
 class ApplyTests(unittest.TestCase):

@@ -524,3 +524,12 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   `ci/test-hypr.py` asserts the bind and the package entry; 15 tests pass, old config had no bind.
 - `docs/RECOVERY.md` §3 now says the live ISO locks `root` and `darkos`, so `Ctrl+Alt+F3` only works on an
   installed system. Not verified: ISO build with foot, booted session.
+
+## 2027-01-01 - FREEBUFF.md 1.3 hypridle DPMS guard
+
+- Added `ci/check-hypridle.sh` (mode 755): fails on any non-comment `dpms` line that is not `dpms on` or
+  `action = "enable"/"on"`.
+- `ci/verify-iso.sh` now calls it instead of grepping for the old string.
+- `ci/test-power.py` runs the script against the shipped `hypridle.conf`, `power.render_hypridle(5, 30,
+  "ac")`, and three bad configs (`dpms off`, `action = "disable"`, `hl.dsp.dpms()`). 38 tests pass in WSL
+  Kali xvfb; `bash -n` ok. Not verified: inside a built ISO (Arch CI).

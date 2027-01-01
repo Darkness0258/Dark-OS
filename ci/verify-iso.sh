@@ -569,10 +569,7 @@ grep -Fq 'screencopy_mode = 1' "$extracted/etc/xdg/hypr/hyprlock.conf" || {
     printf 'hyprlock does not use the VMware-safe CPU screencopy mode\n' >&2
     exit 1
 }
-if grep -Fq 'hyprctl dispatch dpms off' "$hypridle_config"; then
-    printf 'hypridle must not disable outputs while hyprlock owns the session lock\n' >&2
-    exit 1
-fi
+bash "$(dirname "${BASH_SOURCE[0]}")/check-hypridle.sh" "$hypridle_config"
 
 grep -Fq 'Theme=darkos' "$extracted/etc/plymouth/plymouthd.conf" || {
     printf 'Plymouth does not select the DarkOS theme\n' >&2
