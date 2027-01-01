@@ -19,7 +19,7 @@ Many changes (GTK CSS, shell surface code, Waybar config, Hyprland config) can b
 
 - **Shell CSS or panel layout:** edit `airootfs/usr/local/bin/darkos-shell.py` in the source checkout, then restart the shell inside the VM with `pkill -f darkos-shell.py` and then `python /usr/local/bin/darkos-shell.py &` (or log out/in). The build's byte-identical check will catch any unintended edits when you eventually run `build-iso.sh`.
 - **Waybar config/CSS:** edit files under `airootfs/etc/xdg/waybar/`, then `killall waybar && waybar &`.
-- **Hyprland config:** edit `airootfs/etc/xdg/hypr/hyprland.conf`, then `hyprctl reload`.
+- **Hyprland config:** edit `airootfs/etc/xdg/hypr/hyprland.lua`, then `hyprctl reload` (or restart the session; Lua config is loaded at startup).
 
 Run the full build only when you need to verify packaging, permissions, symlinks, and the Calamares build all still pass.
 
@@ -262,7 +262,7 @@ The target test environment is VMware Workstation. Several components have expli
 - `the-void.sh` — forces `LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe` when `systemd-detect-virt --vm` succeeds.
 - `darkos-lock` — same detection for `hyprlock` + `LIBGL_ALWAYS_SOFTWARE`. Override with `DARKOS_HYPRLOCK_RENDERER=software|hardware` (default `auto`).
 - `start-hyprland` and greetd/ReGreet — `GDK_DISABLE=dmabuf,vulkan` and `GSK_RENDERER=cairo` for software rendering.
-- `hyprland.conf` — `AQ_NO_HARDWARE_CURSORS=1` to avoid cursor issues with llvmpipe.
+- `hyprland.lua` — `hl.env("AQ_NO_HARDWARE_CURSORS", "1")` to avoid cursor issues with llvmpipe.
 - `darkos-installer` — `QT_QUICK_BACKEND=software` for Calamares inside a VM.
 
 Changes that work on bare metal may fail silently in VMware. Test inside the QEMU/VM path before assuming correctness.
@@ -271,7 +271,7 @@ Changes that work on bare metal may fail silently in VMware. Test inside the QEM
 
 `darkos_shell/palette.py` (pure Python, no GTK) generates the colours: three tonal surfaces (base, raised, overlay), text, one accent and semantic colours, from the accent seed (default `#00E5FF`), and validates them (`validate()`: 4.5:1 text, 3:1 control borders, surface steps of at least 1.15:1, any accent). `tokens.py` reads settings once at import and exposes the palette, the type scale (12/14/16/20/28), spacing (4/8/16/32/48), radii (8/16/24) and motion targets; the old `COLOR_*` / `CAIRO_*` names are kept as aliases (one accent: blue and purple are gone). `css.py` renders the stylesheet from a `string.Template` (no doubled braces); it may only use scale font sizes and palette colours, no transitions, and a glow ring only on `:focus` (all enforced by `ci/test-design-tokens.py`).
 
-Static files cannot read tokens, so `tools/gen-theme.py` renders them from the same palette: `waybar/style.css`, `mako/config` and `regreet.css` whole, and only the colour lines of `hyprlock.conf`, `hyprland.conf`, Calamares `branding.desc`/`show.qml` and `wallpapers.FALLBACK_COLOR`. Run `python3 tools/gen-theme.py` after changing the palette; CI runs `--check`. Known limit: they use the default accent, so a custom accent recolours the shell and apps (after a shell restart) but not these. Appearance settings say "Applies after restart" unless they really apply live.
+Static files cannot read tokens, so `tools/gen-theme.py` renders them from the same palette: `waybar/style.css`, `mako/config` and `regreet.css` whole, and only the colour lines of `hyprlock.conf`, `hyprland.lua`, Calamares `branding.desc`/`show.qml` and `wallpapers.FALLBACK_COLOR`. Run `python3 tools/gen-theme.py` after changing the palette; CI runs `--check`. Known limit: they use the default accent, so a custom accent recolours the shell and apps (after a shell restart) but not these. Appearance settings say "Applies after restart" unless they really apply live.
 
 ## CI
 
@@ -301,9 +301,9 @@ The AI assistant was removed on 2026-10-17 (and its leftovers on 2026-10-19). Ea
 
 ## Wallpapers and desktop effects (added 2026-10-17)
 
-- **Wallpapers.** Nine JPEGs plus 320x180 thumbnails live in `airootfs/usr/share/backgrounds/darkos/`; `darkos_shell/wallpapers.py` is the catalogue (`CATALOG`, `DEFAULT_FILE`) and the only code that starts `swaybg`. `darkos-window-fx.py --wallpaper-apply` runs from `hyprland.conf` at login and from Settings > Wallpaper. The greeter (`regreet.toml`) and lock screen (`hyprlock.conf`) use the default image. To add a wallpaper: add the JPEG and a thumbnail, add a `CATALOG` row, and add both paths to `wallpaper_assets` in `ci/verify-iso.sh` (`ci/test-polish.py` fails if a shipped JPEG is missing from the catalogue).
-- **Fallback colour.** `wallpapers.FALLBACK_COLOR` must equal `misc:background_color` in `hyprland.conf` (a test checks this).
-- **Effects profile.** `darkos-perf-apply` writes `~/.config/hypr/conf.d/perf-auto.conf` (Lite or Full); `hyprland.conf` sources it as its LAST line so Lite's overrides win. Settings > Performance writes `effects` and `renderer` to `settings.json`.
+- **Wallpapers.** Nine JPEGs plus 320x180 thumbnails live in `airootfs/usr/share/backgrounds/darkos/`; `darkos_shell/wallpapers.py` is the catalogue (`CATALOG`, `DEFAULT_FILE`) and the only code that starts `swaybg`. `darkos-window-fx.py --wallpaper-apply` runs from `hyprland.lua` at login and from Settings > Wallpaper. The greeter (`regreet.toml`) and lock screen (`hyprlock.conf`) use the default image. To add a wallpaper: add the JPEG and a thumbnail, add a `CATALOG` row, and add both paths to `wallpaper_assets` in `ci/verify-iso.sh` (`ci/test-polish.py` fails if a shipped JPEG is missing from the catalogue).
+- **Fallback colour.** `wallpapers.FALLBACK_COLOR` must equal `misc.background_color` in `hyprland.lua` (a test checks this).
+- **Effects profile.** `darkos-perf-apply` writes `~/.config/hypr/conf.d/perf-auto.lua` (Lite or Full); `hyprland.lua` loads it as its LAST line so Lite's overrides win. Settings > Performance writes `effects` and `renderer` to `settings.json`.
 - **Nothing blocks the GTK main thread.** The dock polls `hyprctl` on a worker thread, and hidden panels do not poll. Keep it that way; new periodic work needs the same.
 - **Adding a file** still means registering it in `build-iso.sh`, `profiledef.sh` and `ci/verify-iso.sh`.
 

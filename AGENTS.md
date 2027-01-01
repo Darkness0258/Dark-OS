@@ -1,5 +1,7 @@
 # Repository Guidelines
 
+Read `CLAUDE.md` before changing anything.
+
 ## Project Structure & Module Organization
 
 DarkOS is an ArchISO profile for an Arch Linux respin (the AI assistant was removed 2026-10-17). Project docs: `README.md`, `CLAUDE.md`, `docs/MASTER-PLAN.md` (the plan) and `docs/STATUS.md` (what is verified and what is not).
