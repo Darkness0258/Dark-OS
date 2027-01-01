@@ -43,7 +43,7 @@ jobs:
           pacman -Syu --needed --noconfirm archiso base-devel curl desktop-file-utils \
             git lua mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell \
             python-cairo python-gobject python-cryptography python-pillow vte3 \
-            poppler-glib xorg-server-xvfb xorg-xauth sudo openssh
+            poppler-glib xorg-server-xvfb xorg-xauth sudo openssh hyprland
       - name: Validate profile sources, PKGBUILDs, units, desktops, Lua, and Calamares
         run: |
           set -euo pipefail
@@ -105,6 +105,7 @@ jobs:
             desktop-file-validate "$desktop"
           done
           luac -p airootfs/etc/xdg/hypr/hyprland.lua
+          bash ci/verify-hyprland-config.sh
           visudo -cf airootfs/etc/sudoers.d/darkos
           tmp_ssh="$(mktemp -d)"
           trap 'rm -rf "$tmp_ssh"' EXIT

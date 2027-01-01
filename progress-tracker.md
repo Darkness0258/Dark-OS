@@ -499,3 +499,14 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   Kali's GTK 3.24.52 / Python 3.14; not seen on Ubuntu 24.04). Arch CI decides.
 - **0.4 PR.** Opened PR #13 (`calm-dark` -> `main`). Not merged.
 - **Not verified:** Arch CI result, ISO build, Hyprland boot. Next: task 1.1.
+
+## 2027-01-01 - FREEBUFF.md 1.1 Hyprland parser check
+
+- Added `ci/verify-hyprland-config.sh` (mode 755) and ran it in both workflows after `luac -p`;
+  added `hyprland` to both `pacman` lines.
+- The script makes temp HOME/XDG_CONFIG_HOME/XDG_RUNTIME_DIR, generates `perf-auto.lua` from
+  `darkos-perf-apply --no-reload` and `monitors.lua` from `display.format_lua_monitor`, runs
+  `luac -p` on both, runs `Hyprland --verify-config --i-am-really-stupid -c ...`, and proves the
+  check fails on `bogus_field = 1` (output must name it).
+- Verified: `bash -n`; drop-in generation and Lua loading in WSL Kali. Not verified locally:
+  Hyprland's parser (not installed in WSL). Arch CI is the proof.

@@ -36,7 +36,7 @@ jobs:
           pacman -Syu --needed --noconfirm archiso base-devel curl desktop-file-utils \
             git lua mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell \
             python-cairo python-gobject python-cryptography python-pillow vte3 \
-            poppler-glib xorg-server-xvfb xorg-xauth
+            poppler-glib xorg-server-xvfb xorg-xauth hyprland
       - name: Validate profile sources
         run: |
           set -euo pipefail
@@ -67,6 +67,7 @@ jobs:
             desktop-file-validate "$desktop"
           done
           luac -p airootfs/etc/xdg/hypr/hyprland.lua
+          bash ci/verify-hyprland-config.sh
       - name: Run Linux backend and native app regressions
         # PYTHONFAULTHANDLER prints the Python stack when a test dies from a signal (exit 139 = segfault), and
         # `set -x` echoes each test before it runs, so the last "+ python ci/test-..." line names the culprit.
