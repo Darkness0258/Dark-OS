@@ -1,0 +1,26 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-installer
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS live-ISO installer wrapper, GRUB repair, and Calamares configuration'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT' 'GPL-3.0-or-later' 'CC0-1.0')
+depends=('calamares' 'grub' 'efibootmgr' 'btrfs-progs' 'mkinitcpio' 'plymouth')
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-installer" "${pkgdir}/usr/local/bin/darkos-installer"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-grub-install.sh" "${pkgdir}/usr/local/bin/darkos-grub-install.sh"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-diagnose.sh" "${pkgdir}/usr/local/bin/darkos-diagnose.sh"
+  install -Dm0644 "${_root}/airootfs/etc/systemd/system/darkos-grub-repair.service" "${pkgdir}/usr/lib/systemd/system/darkos-grub-repair.service"
+  install -Dm0644 "${_root}/airootfs/etc/calamares/settings.conf" "${pkgdir}/etc/calamares/settings.conf"
+
+  install -d "${pkgdir}/etc/calamares/modules"
+  install -m0644 "${_root}/airootfs/etc/calamares/modules/"*.conf "${pkgdir}/etc/calamares/modules/"
+  install -d "${pkgdir}/usr/share/calamares/branding/darkos/icons"
+  install -m0644 "${_root}/airootfs/usr/share/calamares/branding/darkos/branding.desc" "${pkgdir}/usr/share/calamares/branding/darkos/"
+  install -m0644 "${_root}/airootfs/usr/share/calamares/branding/darkos/show.qml" "${pkgdir}/usr/share/calamares/branding/darkos/"
+  install -m0644 "${_root}/airootfs/usr/share/calamares/branding/darkos/stylesheet.qss" "${pkgdir}/usr/share/calamares/branding/darkos/"
+  install -m0644 "${_root}/airootfs/usr/share/calamares/branding/darkos/icons/darkos.png" "${pkgdir}/usr/share/calamares/branding/darkos/icons/darkos.png"
+}

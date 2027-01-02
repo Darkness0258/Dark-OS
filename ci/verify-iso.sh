@@ -108,6 +108,7 @@ readonly native_app_scripts=(
     usr/local/bin/darkos-settings.py
     usr/local/bin/darkos-store.py
     usr/local/bin/darkos-terminal.py
+    usr/local/bin/darkos-update-center.py
 )
 readonly native_desktop_entries=(
     usr/share/applications/darkos-backup.desktop
@@ -134,19 +135,18 @@ readonly native_desktop_entries=(
     usr/share/applications/darkos-settings.desktop
     usr/share/applications/darkos-store.desktop
     usr/share/applications/darkos-tool-groups.desktop
+    usr/share/applications/darkos-update-center.desktop
     usr/share/applications/the-void.desktop
 )
 readonly phase7_executables=(
     usr/bin/snapshot
     usr/bin/firefox
-    usr/bin/geary
-    usr/bin/kooha
-    usr/bin/lutris
     usr/bin/mpv
-    usr/bin/steam
-    usr/bin/waydroid
-    usr/bin/wine
-    usr/bin/winetricks
+    usr/bin/fwupdmgr
+    usr/bin/lspci
+    usr/bin/smartctl
+    usr/bin/snapper
+    usr/bin/cupsd
 )
 readonly phase5_executables=(
     usr/bin/clamscan
@@ -174,6 +174,9 @@ payload=(
     etc/calamares/modules/welcome.conf
     etc/group
     etc/gshadow
+    etc/hostname
+    etc/os-release
+    etc/pacman.d/hooks/darkos-branding.hook
     etc/greetd/config.toml
     etc/greetd/regreet.css
     etc/greetd/regreet.toml
@@ -184,7 +187,7 @@ payload=(
     etc/shadow
     etc/plymouth/plymouthd.conf
     etc/xdg/hypr/hypridle.conf
-    etc/xdg/hypr/hyprland.conf
+    etc/xdg/hypr/hyprland.lua
     etc/xdg/hypr/hyprlock.conf
     etc/xdg/waybar/config
     etc/xdg/waybar/style.css
@@ -196,15 +199,19 @@ payload=(
     etc/systemd/system/multi-user.target.wants/ensure-network.service
     etc/systemd/system/multi-user.target.wants/pacman-init.service
     etc/systemd/system/multi-user.target.wants/seatd.service
-    etc/systemd/system/multi-user.target.wants/sshd.service
     etc/systemd/system/multi-user.target.wants/vmtoolsd.service
+    etc/systemd/system/darkos-live-ssh-fw.service
+    etc/ssh/sshd_config.d/20-darkos-live.conf
     etc/systemd/system/ensure-network.service
+    etc/systemd/zram-generator.conf
+    etc/nftables.conf
     etc/systemd/system/pacman-init.service
     root/.automated_script.sh
     root/.gnupg
     usr/bin/calamares
     usr/bin/cage
     usr/bin/ckbcomp
+    usr/bin/foot
     usr/bin/hypridle
     usr/bin/hyprlock
     usr/bin/plymouth-set-default-theme
@@ -238,13 +245,22 @@ payload=(
     usr/local/bin/darkos_shell/__init__.py
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
+    usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
+    usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/i18n.py
+    usr/local/bin/darkos_shell/palette.py
+    usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -273,6 +289,11 @@ payload=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
+    usr/local/bin/darkos-integrity-check.py
+    usr/local/bin/darkos-netwatch.py
+    usr/local/bin/darkos-protect.py
+    usr/local/bin/darkos-snapshot.py
     "${native_app_scripts[@]}"
     "${native_desktop_entries[@]}"
     etc/xdg/mimeapps.list
@@ -302,6 +323,9 @@ required_files=(
     etc/calamares/modules/welcome.conf
     etc/group
     etc/gshadow
+    etc/hostname
+    etc/os-release
+    etc/pacman.d/hooks/darkos-branding.hook
     etc/greetd/config.toml
     etc/greetd/regreet.css
     etc/greetd/regreet.toml
@@ -312,16 +336,18 @@ required_files=(
     etc/shadow
     etc/plymouth/plymouthd.conf
     etc/xdg/hypr/hypridle.conf
-    etc/xdg/hypr/hyprland.conf
+    etc/xdg/hypr/hyprland.lua
     etc/xdg/hypr/hyprlock.conf
     etc/xdg/waybar/config
     etc/xdg/waybar/style.css
     usr/lib/mpv-mpris/mpris.so
     etc/systemd/system/ensure-network.service
     etc/systemd/system/pacman-init.service
+    etc/ssh/sshd_config.d/20-darkos-live.conf
     usr/bin/calamares
     usr/bin/cage
     usr/bin/ckbcomp
+    usr/bin/foot
     usr/bin/hypridle
     usr/bin/hyprlock
     usr/bin/plymouth-set-default-theme
@@ -341,6 +367,7 @@ required_files=(
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -373,6 +400,15 @@ for relative in "${required_files[@]}"; do
         exit 1
     fi
 done
+
+grep -Fxq 'NAME="DarkOS"' "$extracted/etc/os-release" || {
+    printf 'ISO /etc/os-release is not branded DarkOS\n' >&2
+    exit 1
+}
+if [[ "$(tr -d '\r\n' < "$extracted/etc/hostname")" != darkos ]]; then
+    printf 'ISO /etc/hostname is not darkos\n' >&2
+    exit 1
+fi
 
 # The Arch package installs an absolute link. Following it with test -s (or
 # readlink -f) outside a chroot would inspect the build host's /usr/lib instead
@@ -474,6 +510,8 @@ if "timeout 2 bluetoothctl show" not in waybar["custom/bluetooth"].get("exec", "
     raise SystemExit("Waybar Bluetooth status query is not time-bounded")
 
 greetd = tomllib.loads((root / "etc/greetd/config.toml").read_text(encoding="utf-8"))
+if "initial_session" in greetd:
+    raise SystemExit("greetd must not define initial_session (removed live darkos user breaks installed logins)")
 command = greetd["default_session"]["command"]
 if "cage" not in command or "regreet" not in command:
     raise SystemExit("greetd does not launch ReGreet under Cage")
@@ -498,20 +536,31 @@ cmp -s \
     exit 1
 }
 
-hyprland_config="$extracted/etc/xdg/hypr/hyprland.conf"
-# shellcheck disable=SC2016 # $mainMod is literal Hyprland configuration.
-for setting in 'exec-once = hypridle' 'nm-applet --indicator' \
-    'blueman-applet' 'bind = $mainMod, L, exec, loginctl lock-session' \
-    'match:namespace ^(darkos-dock)$' \
-    'blur on' 'ignore_alpha 0.08'; do
+hyprland_config="$extracted/etc/xdg/hypr/hyprland.lua"
+# Check Hyprland 0.57+ Lua config essentials.
+for setting in 'hl.on("hyprland.start"' 'hypridle' 'nm-applet --indicator' \
+    'blueman-applet' 'loginctl lock-session' \
+    'namespace = "^(darkos-dock)$"' \
+    'blur = true' 'ignore_alpha = 0.08' \
+    'conf_dir .. "/monitors.lua"' 'conf_dir .. "/perf-auto.lua"'; do
     grep -Fq "$setting" "$hyprland_config" || {
-        printf 'Hyprland shell configuration is missing: %s\n' "$setting" >&2
+        printf 'Hyprland Lua configuration is missing: %s\n' "$setting" >&2
         exit 1
     }
 done
-if grep -Eq '^exec-once = (pipewire|pipewire-pulse|wireplumber)$' "$hyprland_config"; then
+if grep -qE 'autogenerated[[:space:]]*=[[:space:]]*(true|1)' "$hyprland_config"; then
+    printf 'Hyprland Lua configuration must not set autogenerated\n' >&2
+    exit 1
+fi
+if grep -qE 'hl\.exec_cmd\("(pipewire|pipewire-pulse|wireplumber)"\)' "$hyprland_config"; then
     printf 'Hyprland must not race systemd user activation for the PipeWire stack\n' >&2
     exit 1
+fi
+if command -v luac >/dev/null 2>&1; then
+    luac -p "$hyprland_config" || {
+        printf 'Hyprland Lua configuration has a syntax error\n' >&2
+        exit 1
+    }
 fi
 
 hypridle_config="$extracted/etc/xdg/hypr/hypridle.conf"
@@ -524,7 +573,7 @@ for setting in 'lock_cmd = pidof hyprlock || /usr/local/bin/darkos-lock' \
     }
 done
 lock_launcher="$extracted/usr/local/bin/darkos-lock"
-for setting in '/sys/module/vmwgfx' 'LIBGL_ALWAYS_SOFTWARE=1' \
+for setting in '/run/archiso' 'id -un' '/sys/module/vmwgfx' 'LIBGL_ALWAYS_SOFTWARE=1' \
     'exec /usr/bin/hyprlock "$@"'; do
     grep -Fq "$setting" "$lock_launcher" || {
         printf 'DarkOS lock launcher is missing: %s\n' "$setting" >&2
@@ -535,10 +584,7 @@ grep -Fq 'screencopy_mode = 1' "$extracted/etc/xdg/hypr/hyprlock.conf" || {
     printf 'hyprlock does not use the VMware-safe CPU screencopy mode\n' >&2
     exit 1
 }
-if grep -Fq 'hyprctl dispatch dpms off' "$hypridle_config"; then
-    printf 'hypridle must not disable outputs while hyprlock owns the session lock\n' >&2
-    exit 1
-fi
+bash "$(dirname "${BASH_SOURCE[0]}")/check-hypridle.sh" "$hypridle_config"
 
 grep -Fq 'Theme=darkos' "$extracted/etc/plymouth/plymouthd.conf" || {
     printf 'Plymouth does not select the DarkOS theme\n' >&2
@@ -603,6 +649,25 @@ awk -F: '$1 == "darkos" && $3 == 1000 { found = 1 } END { exit !found }' \
     printf 'Live darkos primary group is missing or does not use GID 1000\n' >&2
     exit 1
 }
+awk -F: '
+    $1 == "root" || $1 == "darkos" {
+        seen[$1] = 1
+        if ($2 == "") {
+            printf "Live /etc/shadow has empty password field for %s\n", $1 > "/dev/stderr"
+            bad = 1
+        } else if ($2 !~ /^[!*]/) {
+            printf "Live /etc/shadow password for %s must be locked (not a static hash)\n", $1 > "/dev/stderr"
+            bad = 1
+        }
+    }
+    END {
+        if (!seen["root"] || !seen["darkos"]) {
+            printf "Live /etc/shadow is missing root or darkos entry\n" > "/dev/stderr"
+            exit 1
+        }
+        exit bad
+    }
+' "$extracted/etc/shadow"
 
 scripts=(
     root/.automated_script.sh
@@ -625,19 +690,33 @@ scripts=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
+    usr/local/bin/darkos-integrity-check.py
+    usr/local/bin/darkos-netwatch.py
+    usr/local/bin/darkos-protect.py
+    usr/local/bin/darkos-snapshot.py
     "${native_app_scripts[@]}"
 )
 readonly library_modules=(
     usr/local/bin/darkos_shell/__init__.py
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
+    usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
+    usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/i18n.py
+    usr/local/bin/darkos_shell/palette.py
+    usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -721,7 +800,6 @@ declare -A service_targets=(
     [ensure-network]="../ensure-network.service"
     [pacman-init]="../pacman-init.service"
     [seatd]="/usr/lib/systemd/system/seatd.service"
-    [sshd]="/usr/lib/systemd/system/sshd.service"
     [vmtoolsd]="/usr/lib/systemd/system/vmtoolsd.service"
 )
 for service in "${!service_targets[@]}"; do
@@ -761,6 +839,41 @@ for setting in \
     "printf 'ensure-network: IPv4 connectivity is configured on %s\\n'"; do
     grep -Fq "$setting" "$ensure_network_script" || {
         printf 'ensure-network lacks the bounded IPv4 fallback: %s\n' "$setting" >&2
+        exit 1
+    }
+done
+
+if grep -Eq '^[[:space:]]*tcp[[:space:]]+dport[[:space:]]+22[[:space:]]+accept' "$extracted/etc/nftables.conf"; then
+    printf 'Installed-system nftables.conf must not unconditionally allow TCP/22\n' >&2
+    exit 1
+fi
+for forbidden_want in sshd.service darkos-live-ssh-fw.service; do
+    if [[ -e "$extracted/etc/systemd/system/multi-user.target.wants/${forbidden_want}" || -L "$extracted/etc/systemd/system/multi-user.target.wants/${forbidden_want}" ]]; then
+        printf '%s must not be auto-enabled on live ISO boot\n' "$forbidden_want" >&2
+        exit 1
+    fi
+done
+grep -Fq 'ConditionPathExists=/run/archiso' "$extracted/etc/systemd/system/darkos-live-ssh-fw.service" || {
+    printf 'darkos-live-ssh-fw.service must be restricted to the live ISO\n' >&2
+    exit 1
+}
+if grep -Eq '^[[:space:]]*(\[Install\]|WantedBy=)' "$extracted/etc/systemd/system/darkos-live-ssh-fw.service"; then
+    printf 'darkos-live-ssh-fw.service must not define an [Install]/WantedBy target\n' >&2
+    exit 1
+fi
+live_sshd_dropin="$extracted/etc/ssh/sshd_config.d/20-darkos-live.conf"
+[[ "$(stat -c '%a' "$live_sshd_dropin")" == 644 ]] || {
+    printf '20-darkos-live.conf does not have mode 0644\n' >&2
+    exit 1
+}
+for directive in \
+    'PasswordAuthentication no' \
+    'KbdInteractiveAuthentication no' \
+    'PermitRootLogin no' \
+    'PubkeyAuthentication yes' \
+    'AuthenticationMethods publickey'; do
+    grep -Fxq "$directive" "$live_sshd_dropin" || {
+        printf '20-darkos-live.conf is missing required directive: %s\n' "$directive" >&2
         exit 1
     }
 done
@@ -987,14 +1100,14 @@ grep -Fq "set_grub_option GRUB_CMDLINE_LINUX_DEFAULT" \
 
 for package in adwaita-icon-theme alsa-utils blackarch-keyring blackarch-mirrorlist \
     btrfs-progs brightnessctl calamares cage ckbcomp clamav chaotic-keyring \
-    chaotic-mirrorlist snapshot espeak-ng firefox flatpak geary greetd \
-    greetd-regreet gtk3 gtk-layer-shell hypridle hyprlock inter-font kdeconnect kooha \
-    lib32-nvidia-utils lib32-vulkan-intel lib32-vulkan-nouveau \
-    lib32-vulkan-radeon lutris lvm2 mkinitcpio-nfs-utils mpv mpv-mpris nbd neovim \
-    open-vm-tools pamixer pipewire pipewire-pulse playerctl plymouth power-profiles-daemon pv \
-    python-cairo python-gobject python-pillow ranger rtkit squashfs-tools \
-    steam syslinux v4l-utils waydroid wine wine-gecko wine-mono winetricks \
-    wireplumber blueman accountsservice; do
+    chaotic-mirrorlist cups cups-filters snapshot espeak-ng firefox flatpak fwupd \
+    gnome-keyring greetd greetd-regreet grub-btrfs gtk3 gtk-layer-shell \
+    hypridle hyprlock inotify-tools inter-font kdeconnect linux-lts linux-lts-headers \
+    lvm2 mkinitcpio-nfs-utils mpv mpv-mpris nbd neovim open-vm-tools pamixer \
+    pciutils pipewire pipewire-pulse playerctl plymouth power-profiles-daemon pv \
+    python-cairo python-gobject python-pillow ranger rtkit smartmontools snap-pac \
+    snapper squashfs-tools syslinux v4l-utils wireplumber blueman accountsservice \
+    xdg-desktop-portal-gtk zram-generator; do
     grep -Eq "^${package}[[:space:]]" "$pkglist" || {
         printf 'Required package is absent from the ISO package list: %s\n' "$package" >&2
         exit 1

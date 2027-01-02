@@ -133,7 +133,10 @@ class StoreTests(unittest.TestCase):
             with patch.object(store.shutil, "which", return_value="/opt/proton"):
                 result = store.StoreWindow._collect_compatibility(None)
         self.assertIn("not executed", result[0])
-        self.assertEqual([call.args[0] for call in run.call_args_list], [["wine", "--version"], ["waydroid", "status"]])
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [["wine", "--version"], ["distrobox", "--version"], ["waydroid", "status"]],
+        )
 
     def test_flatpak_install_uses_user_scope_noninteractive(self):
         run = Mock(return_value=(True, ""))

@@ -1,0 +1,11 @@
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = filesystem
+
+[Action]
+Description = Applying DarkOS branding
+When = PostTransaction
+Depends = coreutils
+Exec = /usr/bin/sh -c "cp --remove-destination /usr/share/darkos/os-release /etc/os-release && cp --remove-destination /usr/share/darkos/issue /etc/issue"

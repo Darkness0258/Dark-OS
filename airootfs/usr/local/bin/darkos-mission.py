@@ -22,35 +22,28 @@ from gi.repository import Gtk, GLib, Pango  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from darkos_shell.app_kit import add_class, make_icon_button, run_app  # noqa: E402
+from darkos_shell import hypr  # noqa: E402
 
 APP_ID = "org.darkos.Mission"
 WM_CLASS = "darkos-mission"
 
 
 def run_hyprctl_json(*args):
-    """Returns (ok, data_or_error_string) — mirrors Network Center's
-    run_tool(): a missing binary, non-zero exit, bad JSON, or timeout are
-    all "no compositor to talk to" the same way nmcli's absence was."""
-    try:
-        result = subprocess.run(["hyprctl", "-j", *args], capture_output=True, text=True, timeout=3)
-        if result.returncode != 0:
-            return False, (result.stderr or result.stdout or f"exit code {result.returncode}").strip()
-        return True, json.loads(result.stdout)
-    except FileNotFoundError:
-        return False, "hyprctl is not installed"
-    except subprocess.TimeoutExpired:
-        return False, "hyprctl timed out"
-    except json.JSONDecodeError as e:
-        return False, f"hyprctl returned invalid JSON: {e}"
-    except OSError as e:
-        return False, str(e)
+    """Returns (ok, data_or_error_string) via the shared Hyprland IPC adapter."""
+    if not args:
+        return False, "missing hyprctl subcommand"
+    return hypr.run_json(args[0], *args[1:])
 
 
 def hyprctl_dispatch(*args):
-    try:
-        subprocess.run(["hyprctl", "dispatch", *args], timeout=3, capture_output=True)
-    except (OSError, subprocess.SubprocessError):
-        pass  # no compositor to dispatch to — same as clicking a disabled control
+    if not args:
+        return
+    if args[0] == "workspace" and len(args) >= 2:
+        hypr.focus_workspace(args[1])
+    elif args[0] == "focuswindow" and len(args) >= 2:
+        hypr.focus_window(args[1])
+    else:
+        hypr.dispatch(" ".join(args), args)
 
 
 class MissionWindow(Gtk.ApplicationWindow):

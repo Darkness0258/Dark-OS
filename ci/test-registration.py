@@ -30,10 +30,8 @@ APP_MIN = {"build": 1, "profile": 1, "verify": 1}
 # copies all of airootfs), but build-iso.sh and verify-iso.sh never check them.
 # Grandfathered, not blessed: register one and the test below tells you to
 # delete it from this set. Nothing new may be added here.
-UNREGISTERED_MODULES = {"continuous_watch.py", "palette.py", "quarantine.py"}
-UNREGISTERED_APPS = {
-    "darkos-integrity-check.py", "darkos-netwatch.py", "darkos-protect.py", "darkos-snapshot.py",
-}
+UNREGISTERED_MODULES = set()
+UNREGISTERED_APPS = set()
 
 
 def count(text, rel, leading_slash=False):

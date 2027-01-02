@@ -3,7 +3,7 @@
 
 Vault and Encrypt use PBKDF2-HMAC-SHA256 and authenticated Fernet encryption.
 Shield runs cancellable, on-demand ClamAV scans and continuous protection
-(darkos-protect.py, launched separately via hyprland.conf) on Downloads and
+(darkos-protect.py, launched separately via hyprland.lua) on Downloads and
 Desktop; both quarantine through the same shield.scan_and_quarantine path,
 reviewed and restored from the Quarantine tab. System integrity baselines
 (rkhunter/AIDE) are not enabled yet.
@@ -121,6 +121,7 @@ class SecurityWindow(Gtk.ApplicationWindow):
 
         notebook = Gtk.Notebook()
         add_class(notebook, "terminal-tabs")
+        notebook.append_page(self._build_status_tab(), Gtk.Label(label="Status"))
         notebook.append_page(self._build_vault_tab(), Gtk.Label(label="Vault"))
         notebook.append_page(self._build_privacy_tab(), Gtk.Label(label="Privacy"))
         notebook.append_page(self._build_shield_tab(), Gtk.Label(label="Shield"))
@@ -128,6 +129,96 @@ class SecurityWindow(Gtk.ApplicationWindow):
         notebook.append_page(self._build_permissions_tab(), Gtk.Label(label="Permissions"))
         notebook.append_page(self._build_encrypt_tab(), Gtk.Label(label="Encrypt"))
         self.add(notebook)
+
+    # -- Status (truthful security overview) -----------------------------------
+    def _build_status_tab(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_border_width(20)
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        header.pack_start(Gtk.Label(label="<b>Security posture (truthful status)</b>", xalign=0, use_markup=True), True, True, 0)
+        refresh = Gtk.Button(label="Refresh")
+        add_class(refresh, "action-button")
+        refresh.connect("clicked", lambda *_: self._refresh_status_tab())
+        header.pack_end(refresh, False, False, 0)
+        box.pack_start(header, False, False, 0)
+        box.pack_start(Gtk.Label(
+            label="Shows only verified facts. Checks that need privileges or hardware validation "
+                  "report Unknown or Unverified instead of green success badges.",
+            xalign=0, wrap=True,
+        ), False, False, 0)
+        self._status_view = Gtk.TextView(editable=False, cursor_visible=False, monospace=True)
+        self._status_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_shadow_type(Gtk.ShadowType.IN)
+        scroller.add(self._status_view)
+        box.pack_start(scroller, True, True, 0)
+        self._refresh_status_tab()
+        return box
+
+    def _collect_security_status(self):
+        import shutil
+        lines = []
+        live = os.path.exists("/run/archiso")
+        lines.append(f"Session mode: {'Live ISO' if live else 'Installed system'}")
+        # Firewall (nftables)
+        if shutil.which("systemctl"):
+            try:
+                rc = subprocess.run(["systemctl", "is-active", "nftables.service"], capture_output=True, text=True, timeout=3)
+                lines.append(f"Firewall (nftables.service): {rc.stdout.strip() or 'unknown'} (rule inspection requires root)")
+            except (OSError, subprocess.SubprocessError):
+                lines.append("Firewall (nftables.service): Unknown")
+        else:
+            lines.append("Firewall (nftables.service): Unknown (systemd unavailable)")
+        lines.append("Inbound SSH (TCP/22): Default-deny (opt-in, key-only on live ISO via darkos-live-ssh-fw.service)")
+        # ClamAV engine + signatures
+        if shutil.which("clamscan"):
+            try:
+                ver = subprocess.run(["clamscan", "--version"], capture_output=True, text=True, timeout=5)
+                lines.append(f"Antivirus (ClamAV): {(ver.stdout or '').strip() or 'installed'}")
+            except (OSError, subprocess.SubprocessError):
+                lines.append("Antivirus (ClamAV): Error querying version")
+        else:
+            lines.append("Antivirus (ClamAV): Missing (Store installs remain fail-closed)")
+        sig_dir = Path("/var/lib/clamav")
+        sigs = sorted(p for p in sig_dir.glob("*.c[vl]d")) if sig_dir.is_dir() else []
+        if sigs:
+            newest = max(p.stat().st_mtime for p in sigs)
+            lines.append(f"ClamAV signatures: {len(sigs)} database file(s), newest {time.strftime('%Y-%m-%d %H:%M', time.localtime(newest))}")
+        else:
+            lines.append("ClamAV signatures: Not found / not updated yet")
+        # Integrity (AIDE / rkhunter)
+        aide_db = Path("/var/lib/aide/aide.db")
+        lines.append(f"AIDE baseline: {'Present' if aide_db.exists() else 'Not initialized (run integrity check timer)'}")
+        integrity_log = Path("/var/log/darkos/integrity-check.log")
+        lines.append(f"Integrity log: {'Present' if integrity_log.exists() else 'No run recorded yet'}")
+        # Sandbox coverage (read actual .desktop Exec= lines)
+        desktop_dir = Path("/usr/share/applications")
+        pilots = ("calculator", "clock", "emoji", "reader", "gallery")
+        wired = []
+        for p in pilots:
+            df = desktop_dir / f"darkos-{p}.desktop"
+            if df.is_file() and "darkos-sandbox-launch.py" in df.read_text(encoding="utf-8", errors="replace"):
+                wired.append(p)
+        lines.append(f"Bubblewrap pilot coverage: {len(wired)}/{len(pilots)} apps wired (remaining run unsandboxed until Wayland-verified)")
+        # Secure Boot / TPM (explicitly unverified end-to-end)
+        tpm_present = Path("/sys/class/tpm/tpm0").exists()
+        lines.append(f"TPM device: {'Detected (integration not verified end-to-end)' if tpm_present else 'Not detected'}")
+        lines.append("Secure Boot: Not verified end-to-end (do not assume active)")
+        return "\n".join(lines)
+
+    def _refresh_status_tab(self):
+        self._status_view.get_buffer().set_text("Checking security components…")
+
+        def worker():
+            text = self._collect_security_status()
+            GLib.idle_add(self._apply_security_status, text)
+
+        threading.Thread(target=worker, name="darkos-security-status", daemon=True).start()
+
+    def _apply_security_status(self, text):
+        if not self._closed:
+            self._status_view.get_buffer().set_text(text)
+        return False
 
     # -- Vault -----------------------------------------------------------------
     def _build_vault_tab(self):

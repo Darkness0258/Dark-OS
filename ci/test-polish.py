@@ -4,6 +4,7 @@ screenshots, screen reader, update parsing, and the AI/wallpaper removal.
 No compositor needed; external tools are faked."""
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -38,22 +39,22 @@ class PerfApplyTests(unittest.TestCase):
                 ["bash", str(BIN / "darkos-perf-apply"), "--no-reload", *args],
                 env=env, capture_output=True, text=True, timeout=20,
             )
-            conf = Path(home, ".config/hypr/conf.d/perf-auto.conf")
+            conf = Path(home, ".config/hypr/conf.d/perf-auto.lua")
             return result, conf.read_text() if conf.exists() else None
 
     def test_lite_disables_effects_and_transparency(self):
         result, conf = self.run_script('{"effects": "lite"}')
         self.assertEqual(result.returncode, 0, result.stderr)
-        for line in ("decoration:blur:enabled = false", "decoration:shadow:enabled = false",
-                     "animations:enabled = false", "decoration:rounding = 0",
-                     "windowrule = opacity 1.0 1.0"):
+        for line in ("blur = { enabled = false }", "shadow = { enabled = false }",
+                     "animations = { enabled = false }", "rounding = 0",
+                     'opacity = "1.0 override 1.0 override"'):
             self.assertIn(line, conf)
 
     def test_full_writes_no_overrides(self):
         result, conf = self.run_script('{\n  "effects": "full"\n}')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn("blur:enabled", conf)
-        self.assertNotIn("windowrule", conf)
+        self.assertNotIn("blur =", conf)
+        self.assertNotIn("hl.window_rule", conf)
 
     def test_garbage_value_falls_back_to_a_valid_profile(self):
         result, conf = self.run_script('{"effects": "turbo"}')
@@ -285,27 +286,101 @@ class WallpaperTests(unittest.TestCase):
 
     def test_apply_starts_new_swaybg_before_stopping_old(self):
         events = []
-        run = lambda argv, **_k: subprocess.CompletedProcess(argv, 0, "111 222\n", "")
-        popen = lambda argv, **_k: events.append(("start", argv))
-        kill = lambda pid, sig: events.append(("kill", pid))
-        pick = str(self.bg / "03-green-glass.jpg")
-        started, resolved = self.w.apply(pick, str(self.bg), run=run, popen=popen,
-                                         sleep=lambda _s: events.append(("wait",)),
-                                         which=lambda _n: "/usr/bin/swaybg", kill=kill)
-        self.assertTrue(started)
-        self.assertEqual(resolved, pick)
-        self.assertEqual([e[0] for e in events], ["start", "wait", "kill", "kill"])
-        self.assertEqual(events[0][1][:3], ["swaybg", "-i", pick])
-        self.assertIn("fill", events[0][1])
-        self.assertEqual([e[1] for e in events if e[0] == "kill"], [111, 222])
+
+        class FakeProc:
+            def __init__(self, pid, exit_code=None):
+                self.pid = pid
+                self._exit = exit_code
+
+            def poll(self):
+                return self._exit
+
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_file = os.path.join(tmp, "darkos-swaybg.pid")
+            Path(pid_file).write_text("111\n", encoding="utf-8")
+            popen = lambda argv, **_k: (events.append(("start", argv)), FakeProc(222))[1]
+            kill = lambda pid, sig: events.append(("kill", pid))
+            pick = str(self.bg / "03-green-glass.jpg")
+            started, resolved = self.w.apply(
+                pick, str(self.bg), popen=popen,
+                sleep=lambda _s: events.append(("wait",)),
+                which=lambda _n: "/usr/bin/swaybg", kill=kill,
+                pid_path=pid_file, is_swaybg=lambda p: p == 111,
+            )
+            self.assertTrue(started)
+            self.assertEqual(resolved, pick)
+            self.assertEqual([e[0] for e in events], ["start", "wait", "kill"])
+            self.assertEqual(events[0][1][:3], ["swaybg", "-i", pick])
+            self.assertIn("fill", events[0][1])
+            self.assertEqual([e[1] for e in events if e[0] == "kill"], [111])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "222")
+
+            # Reused PID belonging to another process must NEVER be signaled.
+            events.clear()
+            Path(pid_file).write_text("333\n", encoding="utf-8")
+            started, _ = self.w.apply(
+                pick, str(self.bg), popen=lambda argv, **_k: FakeProc(444),
+                sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg", kill=kill,
+                pid_path=pid_file, is_swaybg=lambda _p: False,
+            )
+            self.assertTrue(started)
+            self.assertEqual(events, [])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "444")
+
+            # New swaybg exiting early keeps the old PID alive and returns False.
+            events.clear()
+            started, _ = self.w.apply(
+                pick, str(self.bg), popen=lambda argv, **_k: FakeProc(555, exit_code=1),
+                sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg", kill=kill,
+                pid_path=pid_file, is_swaybg=lambda _p: True,
+            )
+            self.assertFalse(started)
+            self.assertEqual(events, [])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "444")
+
+            # 20 rapid switches leave exactly one tracked PID and stop only prior swaybg PIDs.
+            killed = []
+            for idx in range(20):
+                next_pid = 1000 + idx
+                started, _ = self.w.apply(
+                    pick, str(self.bg),
+                    popen=lambda argv, p=next_pid, **_k: FakeProc(p),
+                    sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg",
+                    kill=lambda pid, _sig: killed.append(pid),
+                    pid_path=pid_file, is_swaybg=lambda _p: True,
+                )
+                self.assertTrue(started)
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "1019")
+            self.assertEqual(len(killed), 20)
+            self.assertEqual(killed[0], 444)
+            self.assertEqual(killed[-1], 1018)
+
+    def test_apply_handles_stale_or_corrupt_pid_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pid_file = os.path.join(tmp, "darkos-swaybg.pid")
+            Path(pid_file).write_text("not-a-pid\n", encoding="utf-8")
+            killed = []
+            started, _ = self.w.apply(
+                "", str(self.bg), popen=lambda argv, **_k: type("P", (), {"pid": 777, "poll": lambda self: None})(),
+                sleep=lambda _s: None, which=lambda _n: "/usr/bin/swaybg",
+                kill=lambda pid, _sig: killed.append(pid),
+                pid_path=pid_file, is_swaybg=lambda _p: True,
+            )
+            self.assertTrue(started)
+            self.assertEqual(killed, [])
+            self.assertEqual(Path(pid_file).read_text(encoding="utf-8").strip(), "777")
 
     def test_apply_without_image_uses_plain_colour_and_without_swaybg_reports_it(self):
         events = []
         with tempfile.TemporaryDirectory() as empty:
-            started, resolved = self.w.apply("", empty,
-                run=lambda a, **_k: subprocess.CompletedProcess(a, 1, "", ""),
-                popen=lambda a, **_k: events.append(a), sleep=lambda _s: None,
-                which=lambda _n: "/usr/bin/swaybg")
+            pid_file = os.path.join(empty, "darkos-swaybg.pid")
+            started, resolved = self.w.apply(
+                "", empty,
+                popen=lambda a, **_k: events.append(a),
+                sleep=lambda _s: None,
+                which=lambda _n: "/usr/bin/swaybg",
+                pid_path=pid_file,
+            )
         self.assertEqual((started, resolved), (True, None))
         self.assertEqual(events[0], ["swaybg", "-c", self.w.FALLBACK_COLOR])
         self.assertEqual(self.w.apply("", which=lambda _n: None), (False, None))
@@ -322,8 +397,8 @@ class WallpaperTests(unittest.TestCase):
         self.assertEqual(calls[-1], "")
 
     def test_fallback_colour_matches_hyprland_background(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text()
-        self.assertIn("background_color = rgb(%s)" % self.w.FALLBACK_COLOR.lstrip("#"), conf)
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text()
+        self.assertIn('background_color = "rgb(%s)"' % self.w.FALLBACK_COLOR.lstrip("#"), conf)
 
 
 class RemovalTests(unittest.TestCase):
@@ -367,19 +442,18 @@ class RemovalTests(unittest.TestCase):
         self.assertEqual(offenders, [])
 
     def test_hyprland_conf_shape(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text()
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text()
         # Fallback colour = palette surface base (tokens.SURFACE_BASE);
         # tools/gen-theme.py --check (in test-design-tokens.py) keeps it in sync.
-        self.assertIn("background_color = rgb(060a11)", conf)
+        self.assertIn('background_color = "rgb(060a11)"', conf)
         self.assertIn("darkos-window-fx.py --wallpaper-apply", conf)
-        self.assertTrue(conf.rstrip().splitlines()[-1].startswith("source = ~/.config/hypr/conf.d/perf-auto.conf"),
-                        "perf-auto.conf must be the last line so Lite wins")
-        binds = [l for l in conf.splitlines() if l.startswith(("bind", "bindel", "bindl", "bindm"))]
-        keys = [l.split("=", 1)[1].split(",")[0:2] for l in binds if l.startswith("bind =")]
+        self.assertTrue(conf.rstrip().splitlines()[-1].startswith('load_optional(conf_dir .. "/perf-auto.lua")'),
+                        "perf-auto.lua must be the last line so Lite wins")
+        keys = re.findall(r'^hl\.bind\(([^,]+),', conf, flags=re.M)
         seen = {}
-        for mods, key in ((k[0].strip(), k[1].strip()) for k in keys):
-            self.assertNotIn((mods, key), seen, f"duplicate bind {mods} {key}")
-            seen[(mods, key)] = True
+        for key in (k.strip() for k in keys):
+            self.assertNotIn(key, seen, f"duplicate bind {key}")
+            seen[key] = True
 
 
 if __name__ == "__main__":

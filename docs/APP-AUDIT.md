@@ -1,4 +1,13 @@
-# App audit (branch `calm-dark`)
+# App audit (branch `feat/darkos-complete-platform`)
+
+> **2026-12-26 update:** Added `darkos-update-center.py` + `darkos-update-center.desktop`
+> (icon `software-update-available-symbolic`, now 26 `.desktop` launchers total),
+> refactored `darkos-dashboard.py` off blocking `ps` onto `procinfo.Sampler` worker
+> threads (Issue #7), added the truthful **Status** tab to `darkos-security.py`,
+> added **Hardware** tab to `darkos-settings.py`, added strict package-ID validation
+> and Installed-tab Remove to `darkos-store.py`, and hardened
+> `darkos-sandbox-launch.py` (Issue #10; pilot `.desktop` files remain unwired until
+> real Wayland verification). Earlier audit findings below are kept for history.
 
 Same evidence convention as [STATUS.md](STATUS.md): **[C]** checked in the repo or a
 sandbox, never on a booted DarkOS; **[R]** reported, not checked; **[U]** unverified;

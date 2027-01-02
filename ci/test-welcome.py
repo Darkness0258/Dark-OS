@@ -428,11 +428,11 @@ class WelcomeWindowTests(unittest.TestCase):
                 os.environ["XDG_CONFIG_HOME"] = old
 
     def test_nothing_in_the_shipped_wiring_still_points_at_the_old_prompts(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text(encoding="utf-8")
-        autostart = [l for l in conf.splitlines() if l.startswith("exec-once") and "welcome" in l]
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text(encoding="utf-8")
+        autostart = [l for l in conf.splitlines() if "hl.exec_cmd" in l and "welcome" in l]
         self.assertEqual(len(autostart), 1)
         self.assertIn("--first-run", autostart[0])
-        self.assertNotIn("exec-once = sh -c 'sleep 10; exec /usr/local/bin/darkos-firstboot-tools'", conf)
+        self.assertNotIn("darkos-firstboot-tools", conf)
         desktop = (ROOT / "airootfs/usr/share/applications/darkos-welcome.desktop").read_text(encoding="utf-8")
         self.assertIn("Exec=/usr/local/bin/darkos-welcome.py", desktop)
 

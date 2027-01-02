@@ -1,9 +1,10 @@
 [terminal]
 vt = 1
 
-[initial_session]
-command = "start-hyprland"
-user = "darkos"
+# No [initial_session]: the live ISO handles autologin via darkos-tty1-login on
+# tty1 (gated on /run/archiso). On installed systems, Calamares removes the live
+# `darkos` account and configures doAutologin=false, so greetd must always start
+# ReGreet for whichever username the user chose during installation.
 
 [default_session]
 command = "env WLR_RENDERER=pixman WLR_NO_HARDWARE_CURSORS=1 LIBGL_ALWAYS_SOFTWARE=1 WLR_RENDERER_ALLOW_SOFTWARE=1 GTK_USE_PORTAL=0 GDK_DEBUG=no-portals GDK_DISABLE=dmabuf,vulkan GSK_RENDERER=cairo dbus-run-session cage -s -mlast -d -- regreet --style /etc/greetd/regreet.css"

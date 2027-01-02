@@ -16,6 +16,7 @@ gi.require_version("Gdk", "3.0")
 
 from gi.repository import Gdk, GLib, Gtk, GtkLayerShell, Pango
 
+from darkos_shell import hypr
 from darkos_shell.canvases import ResourceRow
 from darkos_shell.system_sampler import SystemSampler
 from darkos_shell.tokens import (
@@ -32,7 +33,7 @@ from darkos_shell.user_settings import load_settings
 LAUNCHER_COMMAND = ["python3", "/usr/local/bin/darkos-window-fx.py", "--search"]
 
 # (key, icon, name, command, wm_class). wm_class matches each app's own
-# WM_CLASS (and the hyprland.conf windowrule matchers) so the running dot
+# WM_CLASS (and the hyprland.lua window rules) so the running dot
 # under an icon is driven by real `hyprctl clients -j` data.
 DOCK_APPS = (
     ("files", "folder-symbolic", "Files", ["/usr/local/bin/darkos-files.py"], "darkos-files"),
@@ -46,21 +47,16 @@ DOCK_APPS = (
 
 def _running_window_classes():
     """Best-effort set of lowercased window classes currently open, via
-    `hyprctl clients -j`. Used only for the dock's running-app dots --
-    never lets a parse/exec failure propagate, since a cosmetic indicator
-    is never worth crashing the shell over."""
-    try:
-        output = subprocess.run(
-            ["hyprctl", "clients", "-j"],
-            capture_output=True, text=True, timeout=2,
-        ).stdout
-        clients = json.loads(output)
-        return {
-            (client.get("class") or client.get("initialClass") or "").lower()
-            for client in clients
-        }
-    except Exception:
+    the shared Hyprland IPC adapter. Used only for the dock's running-app
+    dots -- never lets a parse/exec failure propagate."""
+    ok, clients = hypr.clients(timeout=2)
+    if not ok or not isinstance(clients, list):
         return set()
+    return {
+        (client.get("class") or client.get("initialClass") or "").lower()
+        for client in clients
+        if isinstance(client, dict)
+    }
 
 
 def add_class(widget, class_name):

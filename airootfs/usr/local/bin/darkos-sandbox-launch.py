@@ -56,9 +56,12 @@ open on real hardware, the same way the BTRFS layer needed watching.
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
+
+APPLICATIONS_DIR = Path("/usr/share/applications")
 
 DARKOS_SHELL_PKG = Path("/usr/local/bin/darkos_shell")
 
@@ -183,7 +186,43 @@ def build_bwrap_args(profile: dict) -> list[str]:
     return args
 
 
+def coverage_report(applications_dir: Path = APPLICATIONS_DIR) -> dict:
+    """Return truthful sandbox coverage by inspecting actual .desktop Exec= lines."""
+    wired = []
+    unwired = []
+    for name, profile in sorted(PROFILES.items()):
+        desktop_file = applications_dir / f"darkos-{name}.desktop"
+        is_wired = False
+        if desktop_file.is_file():
+            try:
+                for line in desktop_file.read_text(encoding="utf-8", errors="replace").splitlines():
+                    if line.startswith("Exec=") and "darkos-sandbox-launch.py" in line:
+                        is_wired = True
+                        break
+            except OSError:
+                is_wired = False
+        entry = {
+            "profile": name,
+            "app": str(profile["app_path"]),
+            "allow_network": bool(profile.get("allow_network", False)),
+            "home_access": profile.get("home_access", "none"),
+            "wired": is_wired,
+        }
+        (wired if is_wired else unwired).append(entry)
+    return {
+        "bwrap_available": shutil.which("bwrap") is not None,
+        "wired": wired,
+        "unwired": unwired,
+        "wired_count": len(wired),
+        "profile_count": len(PROFILES),
+    }
+
+
 def main() -> int:
+    if len(sys.argv) == 2 and sys.argv[1] == "--status":
+        import json
+        print(json.dumps(coverage_report(), indent=2))
+        return 0
     if len(sys.argv) < 3 or sys.argv[2] != "--":
         print(f"usage: {sys.argv[0]} <profile-name> -- <real-binary> [args...]", file=sys.stderr)
         return 2
@@ -197,10 +236,21 @@ def main() -> int:
     if not real_cmd:
         print("darkos-sandbox-launch: no command given after --", file=sys.stderr)
         return 2
+    if shutil.which("bwrap") is None:
+        print(
+            "darkos-sandbox-launch: bubblewrap (bwrap) is not installed; "
+            "cannot launch inside sandbox.",
+            file=sys.stderr,
+        )
+        return 127
 
     bwrap_args = build_bwrap_args(profile)
     full_cmd = bwrap_args + real_cmd
-    os.execvp("bwrap", full_cmd)  # replaces this process; never returns on success
+    try:
+        os.execvp("bwrap", full_cmd)  # replaces this process; never returns on success
+    except OSError as exc:
+        print(f"darkos-sandbox-launch: failed to start bwrap: {exc}", file=sys.stderr)
+        return 127
 
 
 if __name__ == "__main__":

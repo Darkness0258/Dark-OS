@@ -80,6 +80,7 @@ readonly native_app_scripts=(
     usr/local/bin/darkos-settings.py
     usr/local/bin/darkos-store.py
     usr/local/bin/darkos-terminal.py
+    usr/local/bin/darkos-update-center.py
 )
 
 # Every executable shipped by DarkOS is listed once here. The source checkout
@@ -107,6 +108,11 @@ readonly runtime_scripts=(
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos-sandbox-launch.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
+    usr/local/bin/darkos-integrity-check.py
+    usr/local/bin/darkos-netwatch.py
+    usr/local/bin/darkos-protect.py
+    usr/local/bin/darkos-snapshot.py
     root/.automated_script.sh
     "${native_app_scripts[@]}"
 )
@@ -132,18 +138,33 @@ readonly python_scripts=(
     "${native_app_scripts[@]}"
     usr/local/bin/darkos-shell.py
     usr/local/bin/darkos-window-fx.py
+    usr/local/bin/darkos-perf-bench.py
+    usr/local/bin/darkos-sandbox-launch.py
+    usr/local/bin/darkos-integrity-check.py
+    usr/local/bin/darkos-netwatch.py
+    usr/local/bin/darkos-protect.py
+    usr/local/bin/darkos-snapshot.py
     usr/local/bin/darkos-store-gated-install.py
     usr/local/bin/darkos-store-gated-aur-install.py
     usr/local/bin/darkos_shell/__init__.py
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
+    usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
+    usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/i18n.py
+    usr/local/bin/darkos_shell/palette.py
+    usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -171,13 +192,22 @@ readonly cmp_scripts=(
     usr/local/bin/darkos_shell/__init__.py
     usr/local/bin/darkos_shell/app_kit.py
     usr/local/bin/darkos_shell/canvases.py
+    usr/local/bin/darkos_shell/continuous_watch.py
     usr/local/bin/darkos_shell/css.py
+    usr/local/bin/darkos_shell/hardware.py
+    usr/local/bin/darkos_shell/hardware_page.py
+    usr/local/bin/darkos_shell/hypr.py
+    usr/local/bin/darkos_shell/i18n.py
+    usr/local/bin/darkos_shell/palette.py
+    usr/local/bin/darkos_shell/quarantine.py
     usr/local/bin/darkos_shell/shield.py
     usr/local/bin/darkos_shell/system_sampler.py
     usr/local/bin/darkos_shell/surfaces.py
     usr/local/bin/darkos_shell/tokens.py
+    usr/local/bin/darkos_shell/updates.py
     usr/local/bin/darkos_shell/user_settings.py
     usr/local/bin/darkos_shell/wallpapers.py
+    usr/local/bin/darkos_shell/webapps.py
     usr/local/bin/darkos_shell/mirror_card.py
     usr/local/bin/darkos_shell/mirrors.py
     usr/local/bin/darkos_shell/store_catalog.py
@@ -213,7 +243,6 @@ readonly runtime_symlinks=(
     etc/systemd/system/multi-user.target.wants/nftables.service
     etc/systemd/system/multi-user.target.wants/darkos-netwatch.service
     etc/systemd/system/multi-user.target.wants/seatd.service
-    etc/systemd/system/multi-user.target.wants/sshd.service
     etc/systemd/system/multi-user.target.wants/vmtoolsd.service
     etc/systemd/system/timers.target.wants/darkos-integrity-check.timer
     etc/systemd/system/timers.target.wants/darkos-snapshot.timer
@@ -227,7 +256,6 @@ declare -Ar runtime_symlink_targets=(
     [etc/systemd/system/multi-user.target.wants/nftables.service]="/usr/lib/systemd/system/nftables.service"
     [etc/systemd/system/multi-user.target.wants/darkos-netwatch.service]="../darkos-netwatch.service"
     [etc/systemd/system/multi-user.target.wants/seatd.service]="/usr/lib/systemd/system/seatd.service"
-    [etc/systemd/system/multi-user.target.wants/sshd.service]="/usr/lib/systemd/system/sshd.service"
     [etc/systemd/system/multi-user.target.wants/vmtoolsd.service]="/usr/lib/systemd/system/vmtoolsd.service"
     [etc/systemd/system/timers.target.wants/darkos-integrity-check.timer]="../darkos-integrity-check.timer"
     [etc/systemd/system/timers.target.wants/darkos-snapshot.timer]="../darkos-snapshot.timer"
@@ -441,6 +469,12 @@ mapfile -d '' -t live_loader_entries < <(
     exit 1
 }
 for loader_entry in "${live_loader_entries[@]}"; do
+    sed -i -E 's/^(title[[:space:]]+)Arch Linux install medium/\1DarkOS/' "${loader_entry}"
+    grep -Eq '^title[[:space:]]+DarkOS' "${loader_entry}" || {
+        printf 'Live boot entry is not branded DarkOS: %s\n' \
+            "${loader_entry}" >&2
+        exit 1
+    }
     sed -i -E \
         '/^options[[:space:]]/ { /(^|[[:space:]])splash([[:space:]]|$)/! s/$/ quiet splash/; }' \
         "${loader_entry}"

@@ -46,6 +46,7 @@ POWER_PROFILE_SET_TIMEOUT = 45
 
 CATEGORIES = [
     ("system", "System", "computer-symbolic"),
+    ("hardware", "Hardware", "video-display-symbolic"),
     ("display", "Display", "video-display-symbolic"),
     ("power", "Power & sleep", "battery-symbolic"),
     ("performance", "Performance", "power-profile-performance-symbolic"),
@@ -72,7 +73,7 @@ CATEGORIES = [
 # under "More" so a page can never silently vanish from the sidebar.
 CATEGORY_GROUPS = (
     ("Appearance", ("themes", "wallpaper", "fonts", "icons", "designer")),
-    ("System", ("system", "display", "power", "performance", "updates", "storage", "devices", "config",
+    ("System", ("system", "hardware", "display", "power", "performance", "updates", "storage", "devices", "config",
                 "startup", "services", "users")),
     ("Access & privacy", ("accessibility", "motion", "permissions")),
 )
@@ -282,6 +283,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         add_class(self.stack, "app-window")
         builders = {
             "system": self._build_system_tab,
+            "hardware": self._build_hardware_tab,
             "display": self._build_display_tab,
             "power": self._build_power_tab,
             "performance": self._build_performance_tab,
@@ -334,6 +336,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
                 self.display_page.refresh()
             elif row.category_id == "power":
                 self.power_page.refresh()
+            elif row.category_id == "hardware":
+                self.hardware_page.refresh()
             elif row.category_id == "updates":
                 self.mirror_card.refresh()
 
@@ -462,6 +466,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def _check_updates(self, _button=None):
+        if os.path.exists("/run/archiso"):
+            self.updates_status.set_text("Updates are disabled on the live ISO. Install Dark-OS to update packages.")
+            self.updates_install_button.set_sensitive(False)
+            return
         self.updates_check_button.set_sensitive(False)
         self.updates_status.set_text("Checking...")
         self._run_in_thread(["checkupdates"], self._on_updates_checked, 120)
@@ -488,6 +496,10 @@ class SettingsWindow(Gtk.ApplicationWindow):
         return False
 
     def _install_updates(self, _button=None):
+        if os.path.exists("/run/archiso"):
+            self.updates_status.set_text("Updates are disabled on the live ISO. Install Dark-OS to update packages.")
+            self.updates_install_button.set_sensitive(False)
+            return
         self.updates_install_button.set_sensitive(False)
         self.updates_check_button.set_sensitive(False)
         self.updates_status.set_text("Installing... authenticate if asked. Do not power off.")
@@ -572,6 +584,11 @@ class SettingsWindow(Gtk.ApplicationWindow):
         from darkos_shell.display_page import DisplayPage
         self.display_page = DisplayPage()
         return self.display_page
+
+    def _build_hardware_tab(self):
+        from darkos_shell.hardware_page import HardwarePage
+        self.hardware_page = HardwarePage()
+        return self.hardware_page
 
     def _build_power_tab(self):
         from darkos_shell.power_page import PowerPage
@@ -1057,7 +1074,7 @@ class SettingsWindow(Gtk.ApplicationWindow):
         box.pack_start(scale, False, False, 0)
         box.pack_start(Gtk.Label(
             label="Applies to panels/dialogs on next shell restart. Hyprland's own window "
-                  "rounding (hyprland.conf) is separate and unaffected.",
+                  "rounding (hyprland.lua) is separate and unaffected.",
             xalign=0, wrap=True,
         ), False, False, 8)
         box.pack_start(self._choice_row("dock_position", "Dock position"), False, False, 8)

@@ -2,12 +2,12 @@
 apply it, verify it took, and remember it only once the user has kept it.
 
 Why the read-back: docs/MASTER-PLAN.md H1 warns that `hyprctl keyword` can exit
-0 and do nothing on a Hyprland that has moved to Lua config. So success is
-never the exit code. A change counts as applied only when `hyprctl -j monitors`
-reports the requested mode, scale and rotation afterwards.
+0 and do nothing on Hyprland Lua mode. Success is never the exit code alone:
+a change counts as applied only when `hyprctl -j monitors` reports the requested
+mode, scale and rotation afterwards.
 
 Why persist last: a mode the screen cannot show must never reach
-monitors.conf, or the next login is a black screen. The Settings page applies
+monitors.lua, or the next login is a black screen. The Settings page applies
 live, asks "Keep these settings?" with a countdown, and only then calls
 persist_rule(); no answer reverts.
 
@@ -17,14 +17,15 @@ against canned hyprctl output.
 import json
 import os
 import re
-import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
 
-CONF_NAME = "monitors.conf"
-CONF_HEADER = ("# Written by DarkOS Settings > Display. One `monitor = ...` line per screen;\n"
-               "# Settings rewrites the line for a screen when you keep a change.\n")
+from darkos_shell import hypr
+
+CONF_NAME = "monitors.lua"
+CONF_HEADER = ("-- Written by DarkOS Settings > Display. One hl.monitor({...}) call per screen;\n"
+               "-- Settings rewrites the block for a screen when you keep a change.\n")
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_:.+-]{1,64}$")   # connector names; nothing that could end a line
 MODE_RE = re.compile(r"^(\d{3,5})x(\d{3,5})@([\d.]+)\s*Hz$")
@@ -139,11 +140,7 @@ def refresh_rates(monitor, width, height):
 
 
 def valid_scales(width, height):
-    """Scales whose logical size is a whole number of pixels, as Hyprland requires.
-
-    Rotation swaps the axes, but whole-number divisibility is symmetric, so
-    the same scales are valid at 90 and 270 degrees.
-    """
+    """Scales whose logical size is a whole number of pixels, as Hyprland requires."""
     out = []
     for scale in SCALE_CANDIDATES:
         if all(abs(v / scale - round(v / scale)) < 1e-6 for v in (width, height)):
@@ -156,11 +153,7 @@ def scale_label(scale):
 
 
 def build_rule(monitor, mode, scale, transform=0, x=None, y=None):
-    """`name,WxH@R,XxY,S,transform,T`, validated. Raises ValueError on anything unsafe.
-
-    Nothing from the outside reaches a config line unchecked: the name must be a
-    plain connector name, every other field is a number we format ourselves.
-    """
+    """`name,WxH@R,XxY,S,transform,T`, validated. Raises ValueError on anything unsafe."""
     if not NAME_RE.match(monitor.name):
         raise ValueError(f"unsafe monitor name: {monitor.name!r}")
     if not (0 < mode.width <= MAX_DIMENSION and 0 < mode.height <= MAX_DIMENSION):
@@ -190,6 +183,30 @@ def parse_rule(rule):
     return parts[0], mode, int(px), int(py), float(parts[3]), transform
 
 
+def rule_to_lua_spec(rule):
+    """Convert a validated monitor rule string into a Hyprland Lua monitor spec dict."""
+    name, mode, px, py, scale, transform = parse_rule(rule)
+    return {
+        "output": name,
+        "mode": mode.token(),
+        "position": f"{px}x{py}",
+        "scale": scale,
+        "transform": transform,
+    }
+
+
+def format_lua_monitor(rule):
+    """Render one validated single-line `hl.monitor({...}) -- output=<name>` statement."""
+    spec = rule_to_lua_spec(rule)
+    return (
+        f'hl.monitor({{ output = {hypr.lua_quote(spec["output"])}, '
+        f'mode = {hypr.lua_quote(spec["mode"])}, '
+        f'position = {hypr.lua_quote(spec["position"])}, '
+        f'scale = {spec["scale"]:g}, '
+        f'transform = {spec["transform"]} }}) -- {spec["output"]}'
+    )
+
+
 def plan_change(monitor, mode, scale, transform):
     """(rule to try, rule that restores what is on screen right now)."""
     new_rule = build_rule(monitor, mode, scale, transform)
@@ -198,11 +215,7 @@ def plan_change(monitor, mode, scale, transform):
 
 
 def default_run(argv, timeout=3):
-    try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
-        return done.returncode, done.stdout
-    except (OSError, subprocess.SubprocessError):
-        return 127, ""
+    return hypr.default_run(argv, timeout=timeout)
 
 
 def list_monitors(run=default_run):
@@ -225,12 +238,17 @@ def apply_rule(rule, run=default_run, sleep=time.sleep, tries=5, delay=0.4):
     """Apply live and verify by reading back. Returns (ok, message). Never trusts the exit code."""
     try:
         name = parse_rule(rule)[0]
+        spec = rule_to_lua_spec(rule)
     except ValueError:
         return False, "That is not a valid display setting."
-    _code, out = run(["hyprctl", "keyword", "monitor", rule])
-    answer = (out or "").strip()
-    if answer.lower() != "ok":
-        return False, answer or "Hyprland did not answer."
+    # Use legacy `keyword monitor` only when caller explicitly runs pre-0.55;
+    # otherwise evaluate hl.monitor({...}) via Hyprland's Lua IPC.
+    # Also note: if the caller passes a FakeHypr test double that only knows
+    # `keyword monitor` (no `version` handler), detect_version returns False and
+    # we keep Lua default unless `keyword` fallback is explicitly requested.
+    ok, message = hypr.set_monitor(spec, rule, run=run)
+    if not ok:
+        return False, message or "Hyprland did not answer."
     for attempt in range(tries):
         try:
             for monitor in list_monitors(run):
@@ -250,14 +268,17 @@ def conf_path(home=None):
 
 def _rule_name_in_line(line):
     stripped = line.strip()
-    if not stripped.startswith("monitor"):
-        return None
-    _, _, value = stripped.partition("=")
-    return value.split(",")[0].strip() or None
+    if stripped.startswith("hl.monitor("):
+        match = re.search(r'output\s*=\s*"([^"]+)"', stripped)
+        return match.group(1) if match else None
+    if stripped.startswith("monitor"):
+        _, _, value = stripped.partition("=")
+        return value.split(",")[0].strip() or None
+    return None
 
 
 def persist_rule(rule, path=None):
-    """Write this screen's line into monitors.conf (replace or append), atomically.
+    """Write this screen's `hl.monitor(...)` line into monitors.lua atomically.
 
     Other screens' lines and any comments the user added are kept as they were.
     """
@@ -270,7 +291,7 @@ def persist_rule(rule, path=None):
             lines = f.read().splitlines()
     except OSError:
         lines = CONF_HEADER.splitlines()
-    new_line = f"monitor = {rule}"
+    new_line = format_lua_monitor(rule)
     replaced = False
     out = []
     for line in lines:

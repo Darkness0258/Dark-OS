@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Switch hypridle between the AC and battery timings when the power source changes.
 
-Started once per session from hyprland.conf. It reads two or three tiny sysfs
+Started once per session from hyprland.lua. It reads two or three tiny sysfs
 files every few seconds (no GTK, no subprocess unless something changed) and,
 when the source differs from last time, writes that source's timings and
 restarts hypridle (darkos_shell/power.py). Settings applies its own changes

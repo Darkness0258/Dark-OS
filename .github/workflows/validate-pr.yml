@@ -1,0 +1,217 @@
+name: Validate PR ISO
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    container:
+      image: archlinux
+      options: --privileged
+    steps:
+      - name: Ensure git is available for checkout
+        run: pacman -Syu --needed --noconfirm git
+      - name: Check out pull request
+        uses: actions/checkout@v4
+      - name: Install ISO and validation dependencies
+        run: |
+          set -euo pipefail
+          # Enable [multilib] to match Dark-OS's pacman.conf so live Store catalogue
+          # checks verify multilib packages (such as steam) against real Arch repos.
+          if ! grep -Eq '^\[multilib\]' /etc/pacman.conf; then
+            sed -i '/^#\[multilib\]/{N;s/#//g}' /etc/pacman.conf
+          fi
+          grep -Eq '^\[multilib\]' /etc/pacman.conf || {
+            printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+          }
+          pacman -Syu --needed --noconfirm archiso base-devel curl desktop-file-utils \
+            git lua mkinitcpio pacman-contrib python python-yaml clamav gtk3 gtk-layer-shell \
+            python-cairo python-gobject python-cryptography python-pillow vte3 \
+            poppler-glib xorg-server-xvfb xorg-xauth sudo openssh hyprland
+      - name: Validate profile sources, PKGBUILDs, units, desktops, Lua, and Calamares
+        run: |
+          set -euo pipefail
+          python ci/test-no-conflict-markers.py
+          for script in build-iso.sh profiledef.sh ci/*.sh packaging/*/PKGBUILD packaging/build-repo.sh; do
+            bash -n "$script"
+          done
+          bash ci/test-build-bootstrap.sh
+          bash ci/test-docker-workspace.sh
+          while IFS= read -r script; do
+            bash -n "$script"
+          done < <(find airootfs/usr/local/bin -maxdepth 1 -type f ! -name '*.py' -print)
+          python - <<'PY'
+          import configparser, re, tomllib
+          from pathlib import Path
+          import yaml
+
+          for path in Path("airootfs/usr/local/bin").rglob("*.py"):
+              compile(path.read_text(encoding="utf-8"), str(path), "exec")
+
+          cal_paths = list(Path("airootfs/etc/calamares").rglob("*.conf"))
+          cal_paths.append(Path("airootfs/usr/share/calamares/branding/darkos/branding.desc"))
+          for path in cal_paths:
+              yaml.safe_load(path.read_text(encoding="utf-8"))
+
+          pkgs = [
+              line.strip()
+              for line in Path("packages.x86_64").read_text(encoding="utf-8").splitlines()
+              if line.strip() and not line.strip().startswith("#")
+          ]
+          assert len(pkgs) == len(set(pkgs)), "duplicate entries in packages.x86_64"
+          assert all(" " not in p and "\t" not in p for p in pkgs), "invalid whitespace in packages.x86_64"
+
+          greetd = tomllib.loads(Path("airootfs/etc/greetd/config.toml").read_text(encoding="utf-8"))
+          assert "initial_session" not in greetd, "greetd must not define initial_session"
+          tomllib.loads(Path("airootfs/etc/greetd/regreet.toml").read_text(encoding="utf-8"))
+
+          for pb in sorted(Path("packaging").glob("*/PKGBUILD")):
+              text = pb.read_text(encoding="utf-8")
+              for field in ("pkgname=", "pkgver=", "pkgrel=", "arch=", "license=", "package()"):
+                  assert field in text, f"{pb} missing {field}"
+              for m in re.finditer(r'\$\{_root\}/([^\s"\'}]+)', text):
+                  rel = m.group(1)
+                  if "*" not in rel and "$" not in rel:
+                      assert Path(rel).exists(), f"{pb} references missing {rel}"
+
+          for unit in sorted(Path("airootfs/etc/systemd/system").glob("*")):
+              if not unit.is_file():
+                  continue
+              cp = configparser.ConfigParser(interpolation=None, strict=False)
+              cp.read_string(unit.read_text(encoding="utf-8"))
+              assert "Unit" in cp, f"{unit} missing [Unit]"
+              if unit.suffix == ".service":
+                  assert "Service" in cp, f"{unit} missing [Service]"
+              if unit.suffix == ".timer":
+                  assert "Timer" in cp, f"{unit} missing [Timer]"
+          PY
+          for desktop in airootfs/usr/share/applications/*.desktop; do
+            desktop-file-validate "$desktop"
+          done
+          luac -p airootfs/etc/xdg/hypr/hyprland.lua
+          bash ci/verify-hyprland-config.sh
+          visudo -cf airootfs/etc/sudoers.d/darkos
+          tmp_ssh="$(mktemp -d)"
+          trap 'rm -rf "$tmp_ssh"' EXIT
+          mkdir -p "$tmp_ssh/sshd_config.d"
+          cp airootfs/etc/ssh/sshd_config.d/20-darkos-live.conf "$tmp_ssh/sshd_config.d/20-darkos-live.conf"
+          cp /etc/ssh/sshd_config.d/99-archlinux.conf "$tmp_ssh/sshd_config.d/99-archlinux.conf"
+          ssh-keygen -q -t ed25519 -N "" -f "$tmp_ssh/host_key"
+          {
+            printf 'Include %s/sshd_config.d/*.conf\n' "$tmp_ssh"
+            printf 'HostKey %s/host_key\n' "$tmp_ssh"
+            awk '!/^[[:space:]]*Include[[:space:]]/' /etc/ssh/sshd_config
+          } > "$tmp_ssh/sshd_config"
+          effective="$(sshd -T -f "$tmp_ssh/sshd_config")"
+          for req in \
+            'passwordauthentication no' \
+            'kbdinteractiveauthentication no' \
+            'permitrootlogin no' \
+            'pubkeyauthentication yes' \
+            'authenticationmethods publickey'; do
+            printf '%s\n' "$effective" | grep -Fixq "$req" || {
+              printf 'Effective sshd -T missing: %s\n' "$req" >&2
+              exit 1
+            }
+          done
+      - name: Run Linux backend and native app regressions
+        env:
+          PYTHONFAULTHANDLER: "1"
+        run: |
+          set -euxo pipefail
+          python ci/test-app-kit.py
+          python ci/test-gaming.py
+          python ci/test-network-connect.py
+          python ci/test-store.py
+          python ci/test-calculator-clock.py
+          python ci/test-mail.py
+          python ci/test-performance.py
+          python ci/test-native-storage.py
+          python ci/test-shield.py
+          python ci/test-hypr.py
+          python ci/test-dashboard.py
+          python ci/test-sandbox.py
+          python ci/test-hardware-perf.py
+          python ci/test-packaging.py
+          python ci/test-updates.py
+          python ci/test-compat-i18n.py
+          python ci/test-window-fx.py
+          xvfb-run -a dbus-run-session -- python ci/test-native-apps-linux.py
+          xvfb-run -a dbus-run-session -- python ci/test-dock-layout.py
+          xvfb-run -a dbus-run-session -- python ci/test-design-tokens.py
+          xvfb-run -a dbus-run-session -- python ci/test-command-center.py
+          xvfb-run -a dbus-run-session -- python ci/test-ui-consistency.py
+          xvfb-run -a dbus-run-session -- python ci/test-void.py
+          xvfb-run -a dbus-run-session -- python ci/test-continuous-protection.py
+          xvfb-run -a dbus-run-session -- python ci/test-security-ui.py
+          xvfb-run -a dbus-run-session -- python ci/test-polish.py
+          python ci/test-integrity-check.py
+          python ci/test-store-gated-install.py
+          python ci/test-store-gated-aur-install.py
+          xvfb-run -a dbus-run-session -- python ci/test-welcome.py
+          python ci/test-registration.py
+          xvfb-run -a dbus-run-session -- python ci/test-taskmgr.py
+          xvfb-run -a dbus-run-session -- python ci/test-display.py
+          xvfb-run -a dbus-run-session -- python ci/test-power.py
+          xvfb-run -a dbus-run-session -- python ci/test-mirrors.py
+          python ci/test-store-catalog.py
+          python ci/test-store-catalogue-live.py
+          xvfb-run -a dbus-run-session -- python ci/test-store-browse.py
+          python ci/test-ci-coverage.py
+      - name: Seed Chaotic-AUR and BlackArch mirrorlists and keyrings
+        run: |
+          set -euo pipefail
+          source ci/blackarch-keyring.sh
+          darkos_seed_build_repositories
+      - name: Record tool versions
+        run: |
+          pacman -Qi archiso | grep Version
+          bash --version | head -n 1
+          lua -v
+          sshd -V 2>&1 || true
+      - name: Build and verify DarkOS ISO (no release)
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          bash build-iso.sh 2>&1 | tee out/build-iso.log
+      - name: Generate ISO checksum and package manifest (no release)
+        run: |
+          set -euo pipefail
+          cd out
+          iso_file="$(ls -1 darkos-*.iso | head -n 1)"
+          xorriso -osirrox on -indev "$iso_file" -extract /arch/pkglist.x86_64.txt /tmp/pkglist.x86_64.txt >/dev/null 2>&1
+          python3 ../ci/generate-release-metadata.py \
+            --iso "$iso_file" \
+            --pkglist /tmp/pkglist.x86_64.txt \
+            --version "pr-${{ github.event.pull_request.number || 'manual' }}-${{ github.sha }}" \
+            --commit "${{ github.sha }}" \
+            --out-dir .
+          sha256sum "$iso_file"
+      - name: Upload validation logs and metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: darkos-pr-validation-${{ github.run_id }}
+          retention-days: 7
+          if-no-files-found: warn
+          path: |
+            out/build-iso.log
+            out/SHA256SUMS
+            out/darkos-manifest.json
+            out/darkos-sbom.json

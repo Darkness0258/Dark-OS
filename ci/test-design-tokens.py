@@ -271,24 +271,24 @@ class ThemeFileTests(unittest.TestCase):
         self.assertNotIn("poweroff", config["custom/power"]["on-click"])
 
     def test_hyprland_animations_stay_inside_the_motion_budget(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text(encoding="utf-8")
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text(encoding="utf-8")
         speeds = {
             name: float(speed)
-            for name, speed in re.findall(r"^\s*animation = (\w+), 1, ([\d.]+)", conf, flags=re.M)
+            for name, speed in re.findall(r'hl\.animation\(\{\s*leaf = "(\w+)",\s*enabled = true,\s*speed = ([\d.]+)', conf)
         }
         self.assertTrue(speeds)
         for name, speed in speeds.items():
             self.assertLessEqual(speed, 2.5, f"{name} animates for {speed * 100:.0f} ms")
 
     def test_app_windows_are_solid_and_the_focus_border_is_the_accent(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text(encoding="utf-8")
-        self.assertIsNone(re.search(r"^windowrule = opacity .*darkos-", conf, flags=re.M))
-        match = re.search(r"col\.active_border = rgba\(([0-9a-f]{6})[0-9a-f]{2}\)$", conf, flags=re.M)
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertIsNone(re.search(r"opacity\s*=.*darkos-", conf))
+        match = re.search(r'active_border = "rgba\(([0-9a-f]{6})[0-9a-f]{2}\)"', conf)
         self.assertIsNotNone(match, "active border must be one plain accent colour")
         self.assertEqual("#" + match.group(1), tokens.PALETTE["accent"] if not tokens.HIGH_CONTRAST else DEFAULT_ACCENT)
 
     def test_no_config_still_names_a_removed_surface(self):
-        for relative in ("airootfs/etc/xdg/hypr/hyprland.conf", "ci/hardware-audit.sh", "ci/verify-iso.sh"):
+        for relative in ("airootfs/etc/xdg/hypr/hyprland.lua", "ci/hardware-audit.sh", "ci/verify-iso.sh"):
             text = (ROOT / relative).read_text(encoding="utf-8")
             self.assertNotRegex(text, r"darkos-(rail|left|right|hud)\b", relative)
 

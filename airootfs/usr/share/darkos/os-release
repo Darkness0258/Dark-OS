@@ -1,0 +1,5 @@
+NAME="DarkOS"
+PRETTY_NAME="DarkOS"
+ID=darkos
+ID_LIKE=arch
+BUILD_ID=rolling

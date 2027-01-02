@@ -9,6 +9,7 @@ imitate the failure H1 in docs/MASTER-PLAN.md warns about (says "ok", changes no
 import importlib.util
 import json
 import os
+import re
 import stat
 import sys
 import tempfile
@@ -61,10 +62,11 @@ def external(**over):
 class FakeHypr:
     """hyprctl stand-in. mode: works | noop (H1) | error | down. lag: reads before a change shows."""
 
-    def __init__(self, monitors, mode="works", lag=0):
+    def __init__(self, monitors, mode="works", lag=0, version="v0.57.2"):
         self.state = {m["name"]: dict(m) for m in monitors}
         self.mode = mode
         self.lag = lag
+        self.version = version
         self.queued = None
         self.calls = []
 
@@ -72,6 +74,8 @@ class FakeHypr:
         self.calls.append(list(argv))
         if self.mode == "down":
             return 127, ""
+        if argv[:3] == ["hyprctl", "version", "-j"]:
+            return 0, json.dumps({"tag": self.version})
         if argv[:3] == ["hyprctl", "-j", "monitors"]:
             if self.queued:
                 self.queued[0] -= 1
@@ -79,6 +83,25 @@ class FakeHypr:
                     self.state[self.queued[1]].update(self.queued[2])
                     self.queued = None
             return 0, json.dumps(list(self.state.values()))
+        if argv[:2] == ["hyprctl", "eval"] and argv[2].startswith("hl.monitor("):
+            if self.mode == "error":
+                return 0, "monitor: invalid mode"
+            if self.mode == "noop":
+                return 0, "ok"
+            expr = argv[2]
+            name = re.search(r'output = "([^"]+)"', expr).group(1)
+            token = re.search(r'mode = "([^"]+)"', expr).group(1)
+            scale = float(re.search(r'scale = ([\d.]+)', expr).group(1))
+            transform = int(re.search(r'transform = (\d+)', expr).group(1))
+            size, _, rate = token.partition("@")
+            w, _, h = size.partition("x")
+            change = {"width": int(w), "height": int(h), "refreshRate": float(rate),
+                      "scale": scale, "transform": transform}
+            if self.lag:
+                self.queued = [self.lag, name, change]
+            else:
+                self.state[name].update(change)
+            return 0, "ok"
         if argv[:3] == ["hyprctl", "keyword", "monitor"]:
             if self.mode == "error":
                 return 0, "monitor: invalid mode"
@@ -97,7 +120,19 @@ class FakeHypr:
         return 1, ""
 
     def keyword_calls(self):
-        return [c[3] for c in self.calls if c[:3] == ["hyprctl", "keyword", "monitor"]]
+        out = []
+        for c in self.calls:
+            if c[:3] == ["hyprctl", "keyword", "monitor"]:
+                out.append(c[3])
+            elif c[:2] == ["hyprctl", "eval"] and c[2].startswith("hl.monitor("):
+                expr = c[2]
+                name = re.search(r'output = "([^"]+)"', expr).group(1)
+                token = re.search(r'mode = "([^"]+)"', expr).group(1)
+                pos = re.search(r'position = "([^"]+)"', expr).group(1)
+                scale = re.search(r'scale = ([\d.]+)', expr).group(1)
+                transform = re.search(r'transform = (\d+)', expr).group(1)
+                out.append(f"{name},{token},{pos},{scale},transform,{transform}")
+        return out
 
 
 def no_sleep(_seconds):
@@ -219,7 +254,7 @@ class ApplyTests(unittest.TestCase):
 
     def test_no_answer_at_all(self):
         ok, message = display.apply_rule(self.rule(), FakeHypr([laptop()], mode="down"), sleep=no_sleep)
-        self.assertEqual((ok, message), (False, "Hyprland did not answer."))
+        self.assertEqual((ok, message), (False, "hyprctl eval failed (exit 127)"))
 
     def test_an_invalid_rule_never_reaches_hyprctl(self):
         hypr = FakeHypr([laptop()])
@@ -230,7 +265,7 @@ class ApplyTests(unittest.TestCase):
 class PersistTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
-        self.path = os.path.join(self._tmp.name, "hypr", "conf.d", "monitors.conf")
+        self.path = os.path.join(self._tmp.name, "hypr", "conf.d", "monitors.lua")
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -240,19 +275,26 @@ class PersistTests(unittest.TestCase):
 
     def test_creates_the_file_with_a_header_and_the_rule(self):
         display.persist_rule("eDP-1,1920x1080@60.00,0x0,1.25,transform,0", self.path)
-        self.assertTrue(self.lines()[0].startswith("# Written by DarkOS Settings"))
-        self.assertEqual(self.lines()[-1], "monitor = eDP-1,1920x1080@60.00,0x0,1.25,transform,0")
+        self.assertTrue(self.lines()[0].startswith("-- Written by DarkOS Settings"))
+        self.assertEqual(
+            self.lines()[-1],
+            'hl.monitor({ output = "eDP-1", mode = "1920x1080@60.00", position = "0x0", scale = 1.25, transform = 0 }) -- eDP-1',
+        )
         self.assertEqual(stat.S_IMODE(os.stat(self.path).st_mode), 0o644)
 
     def test_replaces_only_this_screen_and_keeps_everything_else(self):
         os.makedirs(os.path.dirname(self.path))
-        Path(self.path).write_text("# my note\nmonitor = HDMI-A-1,2560x1440@59.95,1920x0,1,transform,0\n"
-                                   "monitor = eDP-1,1280x720@60.00,0x0,1,transform,0\nmonitor = eDP-1,old,dup\n")
+        Path(self.path).write_text(
+            '-- my note\n'
+            'hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@59.95", position = "1920x0", scale = 1, transform = 0 }) -- HDMI-A-1\n'
+            'hl.monitor({ output = "eDP-1", mode = "1280x720@60.00", position = "0x0", scale = 1, transform = 0 }) -- eDP-1\n'
+            'hl.monitor({ output = "eDP-1", mode = "old" }) -- dup\n'
+        )
         display.persist_rule("eDP-1,1920x1080@60.00,0x0,2,transform,0", self.path)
         self.assertEqual(self.lines(), [
-            "# my note",
-            "monitor = HDMI-A-1,2560x1440@59.95,1920x0,1,transform,0",
-            "monitor = eDP-1,1920x1080@60.00,0x0,2,transform,0",
+            "-- my note",
+            'hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@59.95", position = "1920x0", scale = 1, transform = 0 }) -- HDMI-A-1',
+            'hl.monitor({ output = "eDP-1", mode = "1920x1080@60.00", position = "0x0", scale = 2, transform = 0 }) -- eDP-1',
         ])
 
     def test_leaves_no_temp_files_and_survives_an_unsafe_rule(self):
@@ -261,14 +303,14 @@ class PersistTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             display.persist_rule("eDP-1\nexec = rm -rf ~,1920x1080@60.00,0x0,1", self.path)
         self.assertEqual(Path(self.path).read_text(), before)
-        self.assertEqual(os.listdir(os.path.dirname(self.path)), ["monitors.conf"])
+        self.assertEqual(os.listdir(os.path.dirname(self.path)), ["monitors.lua"])
 
     def test_the_shipped_session_creates_and_sources_the_file(self):
-        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.conf").read_text(encoding="utf-8")
-        self.assertEqual(conf.count("source = ~/.config/hypr/conf.d/monitors.conf"), 1)
+        conf = (ROOT / "airootfs/etc/xdg/hypr/hyprland.lua").read_text(encoding="utf-8")
+        self.assertEqual(conf.count('conf_dir .. "/monitors.lua"'), 1)
         start = (BIN / "start-hyprland").read_text(encoding="utf-8")
-        self.assertIn('conf.d/monitors.conf', start)
-        self.assertLess(start.index("monitors.conf"), start.index("exec /usr/bin/start-hyprland"))
+        self.assertIn('conf.d/monitors.lua', start)
+        self.assertLess(start.index("monitors.lua"), start.index("exec /usr/bin/start-hyprland"))
 
 
 def pump(until, timeout=4.0):
@@ -359,7 +401,10 @@ class DisplayPageTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.conf))
         page.keep_btn.clicked()
         self.assertEqual(self.saved, ["eDP-1,1920x1080@60.00,0x0,1.25,transform,0"])
-        self.assertIn("monitor = eDP-1,1920x1080@60.00,0x0,1.25,transform,0", Path(self.conf).read_text())
+        self.assertIn(
+            'hl.monitor({ output = "eDP-1", mode = "1920x1080@60.00", position = "0x0", scale = 1.25, transform = 0 }) -- eDP-1',
+            Path(self.conf).read_text(),
+        )
         self.assertFalse(page.banner.get_visible())
         self.assertTrue(pump(lambda: page.cards["eDP-1"].scale_combo.get_active_text() == "125%"),
                         "the page re-reads and shows the kept values")

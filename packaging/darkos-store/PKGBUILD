@@ -1,0 +1,21 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-store
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS opt-in Store with Shield-gated pacman/AUR and Flatpak support'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=('darkos-shell' 'darkos-security' 'flatpak' 'git')
+_root="${DARKOS_SOURCE_ROOT:-${startdir}/../..}"
+
+package() {
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-store.py" "${pkgdir}/usr/local/bin/darkos-store.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-store-gated-install.py" "${pkgdir}/usr/local/bin/darkos-store-gated-install.py"
+  install -Dm0755 "${_root}/airootfs/usr/local/bin/darkos-store-gated-aur-install.py" "${pkgdir}/usr/local/bin/darkos-store-gated-aur-install.py"
+  install -Dm0644 "${_root}/airootfs/usr/share/applications/darkos-store.desktop" "${pkgdir}/usr/share/applications/darkos-store.desktop"
+
+  for mod in pack_picker.py store_actions.py store_browse.py store_catalog.py; do
+    install -Dm0644 "${_root}/airootfs/usr/local/bin/darkos_shell/${mod}" "${pkgdir}/usr/local/bin/darkos_shell/${mod}"
+  done
+}

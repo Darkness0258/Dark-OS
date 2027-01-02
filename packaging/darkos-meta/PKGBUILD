@@ -1,0 +1,27 @@
+# Maintainer: Darkness0258 <https://github.com/Darkness0258/Dark-OS>
+pkgname=darkos-meta
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Dark-OS desktop metapackage pulling core shell, apps, config, settings, security, and store'
+arch=('any')
+url='https://github.com/Darkness0258/Dark-OS'
+license=('MIT')
+depends=(
+  'darkos-shell'
+  'darkos-apps'
+  'darkos-config'
+  'darkos-settings'
+  'darkos-security'
+  'darkos-store'
+)
+optdepends=(
+  'darkos-installer: live-ISO Calamares integration and GRUB repair'
+  'linux-lts: long-term-support fallback kernel'
+  'snap-pac: automatic pre/post pacman Btrfs snapshots via Snapper'
+  'grub-btrfs: bootable GRUB menu entries for Btrfs snapshots'
+  'distrobox: run applications from other Linux distributions in containers'
+)
+
+package() {
+  :
+}

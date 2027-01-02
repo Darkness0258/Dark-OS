@@ -31,7 +31,7 @@ SOURCES = ("ac", "battery")
 GENERAL = """general {
     lock_cmd = pidof hyprlock || /usr/local/bin/darkos-lock
     before_sleep_cmd = loginctl lock-session
-    after_sleep_cmd = hyprctl dispatch dpms on
+    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'
     ignore_dbus_inhibit = false
     ignore_systemd_inhibit = false
 }
