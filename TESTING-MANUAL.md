@@ -124,8 +124,8 @@ the generated file) and 0e.32 (reflector + polkit).
 | 0e.17 | Select `Hyprland`, End task, then press **Cancel** (do not confirm) | A warning says it closes the whole session |
 | 0e.18 | Minimize the Task Manager for 30 s, then `ps -o %cpu,cmd -C python \| grep taskmgr` | About 0.0% CPU: nothing is sampled while it is hidden |
 | 0e.19 | Settings > Display | One card per screen with its current resolution, refresh rate, scale and orientation; Apply is dim. "Hyprland is not running" means you are not in the Hyprland session |
-| 0e.20 | Pick another resolution, Apply, then do nothing | The screen changes and a banner says "Keep these display settings? Reverting in N s". At 0 it reverts by itself. `cat ~/.config/hypr/conf.d/monitors.conf` has no new `monitor =` line |
-| 0e.21 | Set scale to 125%, Apply, press **Keep changes** | `monitors.conf` has one `monitor = ...` line for that screen. After logging out and in the setting persists |
+| 0e.20 | Pick another resolution, Apply, then do nothing | The screen changes and a banner says "Keep these display settings? Reverting in N s". At 0 it reverts by itself. `cat ~/.config/hypr/conf.d/monitors.lua` has no new monitor entry |
+| 0e.21 | Set scale to 125%, Apply, press **Keep changes** | `~/.config/hypr/conf.d/monitors.lua` has one entry for that screen. After logging out and in the setting persists |
 | 0e.22 | If a card says "Not applied: Hyprland accepted the command but the screen did not change" | That is plan hazard H1: `hyprctl keyword monitor` is a silent no-op on this Hyprland. Send `hyprctl version` and `hyprctl configerrors` |
 | 0e.23 | Apply a change and close Settings while the banner is up | The previous mode comes back within a couple of seconds |
 | 0e.24 | `hyprctl monitors` | Matches what the cards show |
@@ -286,7 +286,7 @@ there is no Balanced yet.
 ```bash
 # 4.1 Which effects profile and renderer are active?
 hyprctl version | head -3          # record this in every test log
-cat ~/.config/hypr/conf.d/perf-auto.conf
+cat ~/.config/hypr/conf.d/perf-auto.lua
 echo "LIBGL_ALWAYS_SOFTWARE=${LIBGL_ALWAYS_SOFTWARE:-unset}"
 systemd-detect-virt
 
@@ -303,7 +303,7 @@ systemd-analyze blame | head -15
 
 Expected after the changes:
 
-- 4.1: profile `lite` in a VM (file contains `blur:enabled = false`).
+- 4.1: profile `lite` in a VM (file contains `blur = { enabled = false }`).
 - 4.2: load average well below your CPU count once the 10 s staggered start-up
   finishes; no process holding a steady 30%+ CPU while you do nothing.
   `/proc/pressure/cpu` `avg60` should be low (single digits).
@@ -410,7 +410,7 @@ Run this inside the VM and paste the output (or upload the file):
   echo "== version"; cat /etc/darkos-build-sha 2>/dev/null; uname -r; hyprctl version | head -3
   echo "== swaybg"; pgrep -a swaybg
   echo "== virt"; systemd-detect-virt
-  echo "== perf-auto"; cat ~/.config/hypr/conf.d/perf-auto.conf
+  echo "== perf-auto"; cat ~/.config/hypr/conf.d/perf-auto.lua
   echo "== settings"; cat ~/.config/darkos/settings.json
   echo "== hyprland errors"
   hyprctl configerrors 2>&1 | head -40
