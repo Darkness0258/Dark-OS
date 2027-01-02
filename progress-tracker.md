@@ -578,5 +578,16 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   the full `build-iso.sh` (with the branding hook and loader title rewrite), and `ci/verify-iso.sh`
   (os-release/hostname/foot/hypridle checks). The WSL Kali replay at `40877eb`: 39/42 pass, same
   three environment failures (vercmp, /run/media as non-root, GTK 3.24.52 focus test).
-- FREEBUFF.md ticks: 0.1-0.4 and 1.1-1.6. **1.7 (merge `calm-dark` into `main` and release) is
-  not done: it needs Hamza's approval.** Phase 2 (2.1-2.4) needs Hamza to boot the ISO.
+- FREEBUFF.md ticks: 0.1-0.4 and 1.1-1.6. Phase 2 (2.1-2.4) needs Hamza to boot the ISO.
+
+## 2027-01-02 - FREEBUFF.md 1.7 merge and release
+
+- Corrected the 1.1 note in `docs/STATUS.md` and the 1.1 section above to match
+  `ci/verify-hyprland-config.sh`: as root it runs Hyprland via `runuser -u nobody` with exported
+  temp `HOME`/`XDG_CONFIG_HOME`/`XDG_RUNTIME_DIR` and does not pass `--i-am-really-stupid`.
+- Hamza approved 1.7. `calm-dark` merged into `main` with `--no-ff` (`a96bc7f`) and pushed.
+- `Build ISO` on `main`, run 53274141331: **success**. It published release **v206**
+  (`https://github.com/Darkness0258/Dark-OS/releases/tag/v206`) with `darkos-iso-part-aa`,
+  `darkos-iso-part-ab`, `darkos-manifest.json`, `darkos-sbom.json` and `SHA256SUMS`.
+- This docs commit is on `calm-dark` only, so it does not start another release. Next: task 2.1
+  (Hamza downloads v206 and boots it in VMware UEFI).

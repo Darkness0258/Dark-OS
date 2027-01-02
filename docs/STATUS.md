@@ -5,6 +5,12 @@ Release `v204`, Hyprland `0.57.2-5`, Linux `7.3.11.arch1-2`). Prior entries
 below are retained for history. Tags follow [MASTER-PLAN.md](MASTER-PLAN.md):
 **[C]** code/CI checked, **[R]** reported, **[U]** unverified, **[J]** judgment.
 
+## 2027-01-02 — FREEBUFF.md 1.7 merge and release [C]
+
+- **1.1 note corrected [C]:** this file and `progress-tracker.md` now match `ci/verify-hyprland-config.sh`: when `EUID` is 0 the script chowns the temp dir to `nobody` and runs `Hyprland --verify-config` through `runuser -u nobody -- env HOME=... XDG_CONFIG_HOME=... XDG_RUNTIME_DIR=...`; it does not pass `--i-am-really-stupid` and refuses to run as root without `runuser`/`nobody`.
+- **1.7 merge and release [C]:** Hamza approved. `calm-dark` merged into `main` with `--no-ff` (`a96bc7f`, message "DarkOS: Lua config, platform features, recovery and branding fixes") and pushed. `Build ISO` on `main` (run 53274141331) **succeeded** and published release **v206** (`https://github.com/Darkness0258/Dark-OS/releases/tag/v206`, assets: `darkos-iso-part-aa`, `darkos-iso-part-ab`, `darkos-manifest.json`, `darkos-sbom.json`, `SHA256SUMS`). Not verified: booting that ISO (Phase 2, needs Hamza).
+- **Docs note:** this docs entry was committed on `calm-dark`, not `main`, so it does not trigger another release.
+
 ## 2027-01-01 — Phase 0 landing on `calm-dark` [C/U]
 
 - **0.1 landed [C]:** `calm-dark` fast-forwarded from `543b881` to `639056d` (main) then `032652a` (the 12 commits of `feat/darkos-complete-platform`) and pushed to `origin/calm-dark`.
