@@ -506,8 +506,10 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   added `hyprland` to both `pacman` lines.
 - The script makes temp HOME/XDG_CONFIG_HOME/XDG_RUNTIME_DIR, generates `perf-auto.lua` from
   `darkos-perf-apply --no-reload` and `monitors.lua` from `display.format_lua_monitor`, runs
-  `luac -p` on both, runs `Hyprland --verify-config --i-am-really-stupid -c ...`, and proves the
-  check fails on `bogus_field = 1` (output must name it).
+  `luac -p` on both, runs `Hyprland --verify-config -c ...`, and proves the check fails on
+  `bogus_field = 1` (output must name it). As root (the CI container) it chowns the temp dir to
+  `nobody` and runs Hyprland through `runuser -u nobody -- env ...`; it does not pass
+  `--i-am-really-stupid` and refuses to run as root without `runuser`/`nobody`.
 - Verified: `bash -n`; drop-in generation and Lua loading in WSL Kali. Not verified locally:
   Hyprland's parser (not installed in WSL). Arch CI is the proof.
 
@@ -515,6 +517,7 @@ Asked for: nothing new; the CI run on the pushed icon fix came back red in a dif
   (empty instance path binds `/.socket2.sock`; verified in the CI log and hyprwm discussions / fedora-hypr PR
   #17). The script now runs Hyprland through `runuser -u nobody -- env HOME=... XDG_CONFIG_HOME=...
   XDG_RUNTIME_DIR=...` (temp dirs chowned to nobody) and drops `--i-am-really-stupid` (root only).
+  The next Arch CI run passed.
 
 ## 2027-01-01 - FREEBUFF.md 1.2 Fallback terminal
 
